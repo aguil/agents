@@ -1,9 +1,9 @@
 # The `.agents/` directory
 
-`.agents/` holds the declarative configuration that `agents` loads: which
-harnesses are enabled, how each harness is wired, the policies roles run under,
-and supporting rules, role files, and knowledge notes. This page is the single
-reference for its layout. The loader in
+`.agents/` holds the declarative configuration that `agents` loads: how each
+harness is wired, the policies roles run under, and supporting rules, role
+files, and knowledge notes. This page is the single reference for its layout.
+The loader in
 [`packages/harness-config/src/index.ts`](../../packages/harness-config/src/index.ts)
 is the authority; where this page and the code disagree, the code wins.
 
@@ -11,7 +11,7 @@ is the authority; where this page and the code disagree, the code wins.
 
 ```text
 .agents/
-├── manifest.yaml                     # what to load
+├── manifest.yaml                     # declares enabled harnesses (not enforced)
 ├── harnesses/
 │   └── <harness-id>/
 │       ├── harness.yaml              # harness spec (required)
@@ -34,7 +34,8 @@ is the authority; where this page and the code disagree, the code wins.
 ```
 
 Only `harnesses/<id>/harness.yaml` is required to run a harness. Every other
-entry is optional, and a missing `manifest.yaml` means no harness is enabled.
+entry is optional, including `manifest.yaml`: no command reads it before loading
+a harness.
 
 ## Identifiers
 
@@ -48,7 +49,11 @@ that declares `id:` must match its file name.
 
 ### `manifest.yaml`
 
-Read by `loadManifest`; validated against `schemas/manifest.schema.json`.
+Parsed by `loadManifest` and validated against `schemas/manifest.schema.json`.
+Only tests call `loadManifest` today. `loadHarness` and the code-review lookup
+go straight to `harnesses/<id>/harness.yaml`, so the manifest does not decide
+which harnesses run. Removing an id from `enabled.harnesses`, or deleting the
+file, does not disable that harness.
 
 ```yaml
 specVersion: "0.2"
@@ -57,9 +62,11 @@ enabled:
     - code-review
 ```
 
-Each id in `enabled.harnesses` resolves to `harnesses/<id>/harness.yaml`. The
-manifest key is camelCase `specVersion`; `harness.yaml` uses snake_case
-`spec_version`. Supported versions are listed in `SUPPORTED_SPEC_VERSIONS`.
+The schema says each id in `enabled.harnesses` names a
+`harnesses/<id>/harness.yaml`, and a missing file parses as an empty manifest
+with nothing enabled. The manifest key is camelCase `specVersion`;
+`harness.yaml` uses snake_case `spec_version`. Supported versions are listed in
+`SUPPORTED_SPEC_VERSIONS`.
 
 ### `harnesses/<harness-id>/`
 
