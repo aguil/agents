@@ -6,6 +6,8 @@ Practical documentation for running and configuring `agents` workflows.
 
 - [install.md](install.md) — local build, npm install, running from another
   checkout
+- [agents-directory.md](agents-directory.md) — `.agents/` layout: manifest,
+  harnesses, policies, role files, knowledge, rules, schemas, and lookup order
 
 ## Code review (`agents code-review`)
 
