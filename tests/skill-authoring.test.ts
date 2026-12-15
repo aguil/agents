@@ -77,3 +77,15 @@ test("skill-authoring frontmatter is portable and within spec limits", async () 
     expect(description.toLowerCase()).not.toContain(step);
   }
 });
+
+test("skill-authoring keeps vendor names out of SKILL.md and evals.md", async () => {
+  const vendor =
+    /claude|anthropic|openai|codex|cursor|grok|opencode|gemini|copilot|gpt-|sonnet|opus|haiku/i;
+  for (const rel of ["SKILL.md", "references/evals.md"]) {
+    expect(await read(rel)).not.toMatch(vendor);
+  }
+  const hosts = await read("references/hosts.md");
+  for (const host of ["Claude Code", "Codex", "OpenCode"]) {
+    expect(hosts).toContain(`### ${host}`);
+  }
+});
