@@ -89,8 +89,8 @@ Write about 20 realistic prompts:
 
 - about half should load the skill, including some that never name its domain
   directly;
-- about half should not, and most of those should be near misses: requests that
-  share words or a topic with the skill but need something else.
+- about half should not, and every one of those should be a near miss: a request
+  that shares words or a topic with the skill but needs something else.
 
 Near misses find more problems than unrelated prompts do. For a skill about
 writing database migrations, "add an index to the users table" should trigger,
