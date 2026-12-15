@@ -89,3 +89,13 @@ test("skill-authoring keeps vendor names out of SKILL.md and evals.md", async ()
     expect(hosts).toContain(`### ${host}`);
   }
 });
+
+test("skill-authoring stays short and ends each step on a check", async () => {
+  const skill = await read("SKILL.md");
+  expect(skill.split("\n").length).toBeLessThan(200);
+  const steps = skill.split(/^## \d+\. /m).slice(1);
+  expect(steps.length).toBe(7);
+  for (const step of steps) {
+    expect(step).toContain("**Done when:**");
+  }
+});
