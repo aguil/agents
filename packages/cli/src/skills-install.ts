@@ -62,7 +62,9 @@ async function lstatOrNull(path: string) {
   try {
     return await lstat(path);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+    // ENOTDIR: a parent is a regular file, so nothing can exist at `path`.
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
       return null;
     }
     throw e;
@@ -235,6 +237,26 @@ export async function installSkill(opts: InstallSkillOptions): Promise<number> {
     return 0;
   }
 
+  try {
+    await applyInstall(srcDir, destDir, files, removals);
+  } catch (e) {
+    error(
+      `Failed to install ${id} into ${destDir}: ${(e as Error).message}. Files listed above may be partly updated; remove the directory and reinstall.`,
+    );
+    return 1;
+  }
+  log(
+    `Installed ${files.length} file(s), removed ${removals.length}: ${destDir}`,
+  );
+  return 0;
+}
+
+async function applyInstall(
+  srcDir: string,
+  destDir: string,
+  files: readonly string[],
+  removals: readonly string[],
+): Promise<void> {
   for (const rel of removals) {
     const target = join(destDir, rel);
     const st = await lstatOrNull(target);
@@ -251,14 +273,10 @@ export async function installSkill(opts: InstallSkillOptions): Promise<number> {
     const { mode } = await lstat(src);
     await chmod(dest, mode & 0o777);
   }
-  const list: InstallList = { schemaVersion: 1, files };
+  const list: InstallList = { schemaVersion: 1, files: [...files] };
   await writeFile(
     join(destDir, INSTALL_LIST_NAME),
     `${JSON.stringify(list, null, 2)}\n`,
     "utf8",
   );
-  log(
-    `Installed ${files.length} file(s), removed ${removals.length}: ${destDir}`,
-  );
-  return 0;
 }

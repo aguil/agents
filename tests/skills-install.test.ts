@@ -88,6 +88,27 @@ test("reinstall removes a file the new version no longer ships", async () => {
   expect(lines).toContain("  remove  references/x.md");
 });
 
+test("reinstall replaces a shipped file that became a directory", async () => {
+  await rm(join(sourceRoot, "fixture/references"), { recursive: true });
+  await put(join(sourceRoot, "fixture/references"), "was a file\n");
+  expect(await install()).toBe(0);
+  await rm(join(sourceRoot, "fixture/references"));
+  await put(join(sourceRoot, "fixture/references/x.md"), "reference\n");
+  expect(await install()).toBe(0);
+  expect(await readFile(join(destDir, "references/x.md"), "utf8")).toBe(
+    "reference\n",
+  );
+});
+
+test("an unlisted file blocking a shipped path fails that skill without throwing", async () => {
+  await put(join(destDir, "references"), "mine\n");
+  expect(await install()).toBe(1);
+  expect(await readFile(join(destDir, "references"), "utf8")).toBe("mine\n");
+  expect(lines.some((l) => l.startsWith("ERR Failed to install fixture"))).toBe(
+    true,
+  );
+});
+
 test("reinstall keeps a file the user added", async () => {
   expect(await install()).toBe(0);
   await put(join(destDir, "notes.md"), "mine\n");
