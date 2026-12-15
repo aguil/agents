@@ -157,3 +157,10 @@ test("skill-authoring is registered and its sources are credited", async () => {
     expect(readme).toContain(license);
   }
 });
+
+test("skill-authoring ships no eval cases or results", async () => {
+  const files = [
+    ...new Bun.Glob("**/*").scanSync({ cwd: SKILL_DIR, dot: true }),
+  ].sort();
+  expect(files).toEqual(["SKILL.md", ...REFERENCES]);
+});
