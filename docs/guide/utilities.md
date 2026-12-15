@@ -8,7 +8,7 @@ playbooks.
 ## agents doctor
 
 Verifies that the running `agents` CLI semver satisfies the `minAgentsVersion`
-constraint for each bundled skill in `docs/skills/skills.json`.
+constraint for each bundled skill in `skills/skills.json`.
 
 ```bash
 agents doctor
@@ -30,13 +30,13 @@ confirm compatibility before use.
 
 ## agents skills
 
-Manage portable agent skill playbooks from `docs/skills/`.
+Manage portable agent skill playbooks from `skills/`.
 
 ### Subcommands
 
 #### `list`
 
-Print the skills manifest (`docs/skills/skills.json`):
+Print the skills manifest (`skills/skills.json`):
 
 ```bash
 agents skills list
@@ -57,7 +57,7 @@ agents skills install pr-feedback-response
 agents skills install --dry-run
 ```
 
-Canonical skill playbooks live under `docs/skills/<id>/` in the `aguil/agents`
+Canonical skill playbooks live under `skills/<id>/` in the `aguil/agents`
 repository. After installation they are available at
 `~/.agents/skills/<id>/SKILL.md`.
 
@@ -69,5 +69,4 @@ CLI version meets each skill's `minAgentsVersion` requirement.
 ## Related
 
 - [install.md](install.md) — installing the `agents` CLI
-- [docs/skills/](../../docs/skills/) — canonical skill playbooks in this
-  repository
+- [skills/](../../skills/) — canonical skill playbooks in this repository

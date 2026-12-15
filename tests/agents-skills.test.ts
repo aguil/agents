@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { main as agentsMain } from "../packages/cli/src/index";
 
 const REPO_ROOT = join(import.meta.dir, "..");
-const MANIFEST_PATH = join(REPO_ROOT, "docs/skills/skills.json");
-const DOC_SKILL = join(REPO_ROOT, "docs/skills/self-review-checks/SKILL.md");
+const MANIFEST_PATH = join(REPO_ROOT, "skills/skills.json");
+const DOC_SKILL = join(REPO_ROOT, "skills/self-review-checks/SKILL.md");
 
 test("skills manifest paths exist on disk", async () => {
   const raw = await readFile(MANIFEST_PATH, "utf8");
@@ -15,7 +15,7 @@ test("skills manifest paths exist on disk", async () => {
     readonly skills: readonly { readonly path: string }[];
   };
   for (const s of manifest.skills) {
-    const p = join(REPO_ROOT, "docs/skills", s.path);
+    const p = join(REPO_ROOT, "skills", s.path);
     expect(existsSync(p)).toBe(true);
   }
   expect(existsSync(DOC_SKILL)).toBe(true);

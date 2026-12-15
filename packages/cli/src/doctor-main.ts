@@ -40,7 +40,7 @@ export function renderDoctorHelp(req: DoctorHelpRequest): string {
       : "";
   return `${bad}Usage: agents doctor
 
-Verify the running agents CLI semver against each entry in docs/skills/skills.json
+Verify the running agents CLI semver against each entry in skills/skills.json
 (minAgentsVersion).
 
 Environment:

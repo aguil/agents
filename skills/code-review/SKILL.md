@@ -296,7 +296,7 @@ review (one or more)—do not assume rows.
 ## Scripts directory?
 
 Keep **fzf** / **`jq`** snippets **in this playbook**, not under
-**`docs/skills/code-review/scripts/`**.
+**`skills/code-review/scripts/`**.
 
 - **`agents skills install code-review`** copies **only** **`SKILL.md`** (see
   **`agents skills --help`**).

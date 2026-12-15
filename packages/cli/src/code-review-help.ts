@@ -201,8 +201,8 @@ Getting help (context-specific option lists):
   agents harness --help                    Install packaged harnesses
   agents harness run --help                Run a declared harness
 
-  agents doctor --help                     Check agents semver vs bundled docs/skills playbooks
-  agents skills --help                     List or install Agent Skills playbooks (docs/skills/)
+  agents doctor --help                     Check agents semver vs bundled skills/ playbooks
+  agents skills --help                     List or install Agent Skills playbooks (skills/)
 
 Deprecated spelling (shows help anyway):
 
@@ -217,8 +217,8 @@ Commands:
   triage [options]                       Build triage-queue files (--from producer; code-review today)
   harness install code-review            Install packaged config harness into ~/.agents
   harness run <id> …                     Run a harness declared under --agents-dir
-  doctor                                 Verify agents --version vs docs/skills minAgentsVersion
-  skills <command>                       List or install playbooks from docs/skills/`;
+  doctor                                 Verify agents --version vs skills/ minAgentsVersion
+  skills <command>                       List or install playbooks from skills/`;
 }
 
 function legacyRunReminderLine(include: boolean): string {
@@ -319,7 +319,7 @@ Defaults:
 Auth: uses the GitHub CLI (\`gh\`) with the same login/cwd behavior as other code-review GitHub commands.
 
 Draft/submit (legacy manual prose): schema https://aguil.dev/schemas/agents/code-review-inbox-draft/v1.
-  Preferred flow: agents code-review --pr <n> then review result.json then agents code-review post (see docs/skills/code-review/SKILL.md).
+  Preferred flow: agents code-review --pr <n> then review result.json then agents code-review post (see skills/code-review/SKILL.md).
 
 Inbox commands do not run harness reviewers and do not require \`--adapter\`, \`--model\`, or merged code-review harness JSON.
 `;

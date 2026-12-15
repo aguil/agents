@@ -6,8 +6,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
-  DOCS_SKILLS_ROOT,
   loadSkillsManifest,
+  SKILLS_ROOT,
   type SkillManifestEntry,
 } from "./skills-pack";
 
@@ -48,13 +48,13 @@ export function renderSkillsHelp(req: SkillsHelpRequest): string {
   return `${bad}Usage: agents skills <command> [options]
 
 Commands:
-  list                 Print docs/skills/skills.json
+  list                 Print skills/skills.json
   install [skill-id]   Copy SKILL.md(s) into ~/.agents/skills/<id>/; omit id to install all manifest skills (--dry-run to preview)
 
 Environment:
   AGENTS_CLI           Optional; used by agents doctor (see agents doctor --help)
 
-Canonical playbooks live under docs/skills/<id>/ in the aguil/agents repository.
+Canonical playbooks live under skills/<id>/ in the aguil/agents repository.
 
 Verify CLI semver vs bundled skills: agents doctor
 `;
@@ -82,7 +82,7 @@ async function installOneSkill(
   skill: SkillManifestEntry,
   dryRun: boolean,
 ): Promise<number> {
-  const src = join(DOCS_SKILLS_ROOT, skill.path);
+  const src = join(SKILLS_ROOT, skill.path);
   if (!existsSync(src)) {
     console.error(`Missing skill file: ${src}`);
     return 1;
@@ -149,7 +149,7 @@ function printUsage(): void {
   console.error(`Usage: agents skills <command> [options]
 
 Commands:
-  list                 Print docs/skills/skills.json
+  list                 Print skills/skills.json
   install [skill-id]   Copy into ~/.agents/skills/<id>/; omit id for all skills (--dry-run to preview)
 
 Try: agents skills --help

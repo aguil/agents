@@ -8,7 +8,7 @@ Documentation is split by audience.
   `agents code-review`, `agentsd`, and related commands
 - [examples/WORKFLOW.example.md](examples/WORKFLOW.example.md) — example
   WORKFLOW files and smoke runs
-- [skills/README.md](skills/README.md) — portable agent playbooks
+- [skills/README.md](../skills/README.md) — portable agent playbooks
   (`agents skills install`)
 
 ## For contributors and maintainers

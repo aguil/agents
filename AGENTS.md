@@ -20,7 +20,7 @@ This repository is a Bun/TypeScript monorepo for reusable agent harnesses.
   **`agents code-review inbox`** (separate from harness runs and
   `agents triage`). **`inbox list`** (and **`list --include-team`**) are
   reviewer assignments; **`inbox list-mine`** lists open PRs you **authored**
-  for the [`pr-feedback-response`](docs/skills/pr-feedback-response/SKILL.md)
+  for the [`pr-feedback-response`](skills/pr-feedback-response/SKILL.md)
   playbook only.
 - Prefer deterministic code for lifecycle, logging, scratchpads, validation
   gates, and reporting; reserve LLM calls for review reasoning.
@@ -58,6 +58,6 @@ This repository is a Bun/TypeScript monorepo for reusable agent harnesses.
   requirements are also restated in [`docs/adr/README.md`](docs/adr/README.md).
 - Store design notes and product requirements under `docs/`. Maintainer release
   steps: [`docs/release-checklist.md`](docs/release-checklist.md).
-- Store portable Agent Skills playbooks under `docs/skills/`; verify semver with
+- Store portable Agent Skills playbooks under `skills/`; verify semver with
   **`agents doctor`**, install with **`agents skills install`** (see
   `agents doctor --help` / `agents skills --help`).

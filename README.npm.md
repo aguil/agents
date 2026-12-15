@@ -50,9 +50,9 @@ harness-specific workflows, adapters, models, and configuration (including
 `.review-agent/` trees).
 
 Agent Skills playbooks for review/triage workflows live under
-[`docs/skills/`](https://github.com/aguil/agents/blob/main/docs/skills/README.md).
-After installing **`@aguil/agents`**, run **`agents doctor`**, then
+[`skills/`](https://github.com/aguil/agents/blob/main/skills/README.md). After
+installing **`@aguil/agents`**, run **`agents doctor`**, then
 **`agents skills list`** / **`agents skills install`** or
 **`agents skills install <id>`** (see **`agents doctor --help`** and
-**`agents skills --help`**); the publish tarball ships **`docs/skills/`** next
-to the bundled CLI.
+**`agents skills --help`**); the publish tarball ships **`skills/`** next to the
+bundled CLI.

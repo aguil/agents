@@ -25,9 +25,9 @@ agents/
     packages/     Shared package boundary spec.
     agentsd/      agentsd internal architecture doc.
     examples/     Example WORKFLOW files and smoke runs.
-    skills/       Portable agent playbooks (agents skills install).
   harnesses/      Specialized workflows built from shared packages.
   packages/       Shared contracts and runtime infrastructure.
+  skills/         Portable agent playbooks (agents skills install).
 ```
 
 ## Quick start (development)
@@ -67,8 +67,8 @@ start, adapter examples, and links to the full user guide and internal docs.
 
 Portable **Agent Skills** playbooks for `agents code-review` (including
 `agents code-review inbox`) / `agents triage` workflows live under
-[`docs/skills/`](docs/skills/README.md). Use **`agents doctor`** to confirm your
-CLI semver satisfies bundled playbooks, then **`agents skills install`** (all
+[`skills/`](skills/README.md). Use **`agents doctor`** to confirm your CLI
+semver satisfies bundled playbooks, then **`agents skills install`** (all
 skills) or **`agents skills install <id>`** to copy playbooks into your host's
-skills directory. Published `@aguil/agents` tarballs include `docs/skills/` so
-the same commands work after `npm install -g`.
+skills directory. Published `@aguil/agents` tarballs include `skills/` so the
+same commands work after `npm install -g`.

@@ -45,5 +45,5 @@ Practical documentation for running and configuring `agents` workflows.
 ## Agent playbooks (skills)
 
 Portable skill playbooks for `agents code-review`, `agents triage`, and related
-workflows live under [`../skills/`](../skills/README.md). Install with
+workflows live under [`skills/`](../../skills/README.md). Install with
 `agents skills install`.
