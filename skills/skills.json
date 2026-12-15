@@ -4,7 +4,7 @@
     {
       "id": "self-review-checks",
       "path": "self-review-checks/SKILL.md",
-      "summary": "PR author checklist: gates, agents code-review, agents triage, one commit per finding, constraint trace against acceptance criteria; draft → ready for review.",
+      "summary": "PR author checklist: gates, agents code-review, agents triage, one commit per finding, constraint trace against acceptance criteria; draft \u2192 ready for review.",
       "minAgentsVersion": "0.0.0",
       "tags": ["code-review", "triage"]
     },
@@ -21,6 +21,13 @@
       "summary": "Open authored PRs (inbox list-mine), collect unresolved review threads, triage --from pr-feedback, one commit per item, submit thread replies after approval.",
       "minAgentsVersion": "0.0.0",
       "tags": ["github", "pr", "triage", "code-review"]
+    },
+    {
+      "id": "skill-authoring",
+      "path": "skill-authoring/SKILL.md",
+      "summary": "Create, revise and test agent skills across hosts: decide if a skill fits, baseline without it, draft for observed failures, test in a fresh context, prune, register.",
+      "minAgentsVersion": "0.0.0",
+      "tags": ["skills", "authoring", "evals"]
     }
   ]
 }

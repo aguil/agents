@@ -18,6 +18,7 @@ link these skills instead; see
 | Self-review checks (draft → ready)         | [self-review-checks/SKILL.md](self-review-checks/SKILL.md)     |
 | Code review (assignments → harness → post) | [code-review/SKILL.md](code-review/SKILL.md)                   |
 | PR feedback response (author threads)      | [pr-feedback-response/SKILL.md](pr-feedback-response/SKILL.md) |
+| Skill authoring (create, revise, test)     | [skill-authoring/SKILL.md](skill-authoring/SKILL.md)           |
 
 **Check CLI vs playbooks:** **`agents doctor`** (see
 **`agents doctor --help`**). **Install (supported path):** from a checkout or
@@ -29,3 +30,16 @@ For where hosts load skills from, see vendor docs (paths are on the operator’s
 machine or workspace): [Cursor Agent Skills](https://cursor.com/docs/skills),
 [Claude Code skills](https://docs.anthropic.com/en/docs/claude-code/skills),
 [OpenCode config](https://open-code.ai/en/docs/config).
+
+## Sources for `skill-authoring`
+
+`skill-authoring` is original text. Its approach draws on these sources:
+
+| Source                                                                                                                     | Ideas used                                                    | License                         |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------- |
+| [Agent Skills specification and guides](https://github.com/agentskills/agentskills/tree/main/docs)                         | Format limits, gotchas, output evals, trigger testing         | Docs CC-BY-4.0, code Apache-2.0 |
+| [OpenAI Codex `skill-creator`](https://github.com/openai/codex/tree/main/codex-rs/skills/src/assets/samples/skill-creator) | Scope, restraint, testing in proportion to risk               | Apache-2.0                      |
+| [Superpowers `writing-skills`](https://github.com/obra/superpowers/tree/main/skills/writing-skills)                        | Baseline first, matching wording to the failure, descriptions | MIT                             |
+| [Anthropic `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator)                           | With and without runs, human review, blind comparison         | Apache-2.0                      |
+| [Sentry `skill-writer`](https://github.com/getsentry/skills/tree/main/skills/skill-writer)                                 | Change before adding, isolating vendor features               | Apache-2.0                      |
+| [Matt Pocock `writing-for-agents`](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents)  | Completion checks, pruning                                    | MIT                             |
