@@ -113,3 +113,11 @@ test("skill-authoring requires a fresh-context run or an untested label", async 
     "If no fresh-context run is possible, say so in your report and label the skill untested.",
   );
 });
+
+test("skill-authoring trigger tests use near misses, repeats and a hold-out", async () => {
+  const evals = flatten(await read("references/evals.md"));
+  expect(evals).toContain("Write about 20 realistic prompts");
+  expect(evals).toContain("most of those should be near misses");
+  expect(evals).toContain("Run every prompt three times");
+  expect(evals).toContain("Hold back about 40% of the prompts");
+});
