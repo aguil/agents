@@ -131,3 +131,29 @@ test("every host in hosts.md names a source and the date it was read", async () 
     expect(flatten(section)).toMatch(/read \d{4}-\d{2}-\d{2}/);
   }
 });
+
+test("skill-authoring is registered and its sources are credited", async () => {
+  const manifest = JSON.parse(
+    await readFile(join(REPO_ROOT, "skills/skills.json"), "utf8"),
+  ) as {
+    skills: { id: string; path: string; minAgentsVersion: string }[];
+  };
+  const entry = manifest.skills.find((s) => s.id === "skill-authoring");
+  expect(entry?.path).toBe("skill-authoring/SKILL.md");
+  expect(entry?.minAgentsVersion).toBe("0.0.0");
+  const readme = await readFile(join(REPO_ROOT, "skills/README.md"), "utf8");
+  expect(readme).toContain("(skill-authoring/SKILL.md)");
+  for (const source of [
+    "github.com/agentskills/agentskills",
+    "github.com/openai/codex",
+    "github.com/obra/superpowers",
+    "github.com/anthropics/skills",
+    "github.com/getsentry/skills",
+    "github.com/mattpocock/skills",
+  ]) {
+    expect(readme).toContain(source);
+  }
+  for (const license of ["CC-BY-4.0", "Apache-2.0", "MIT"]) {
+    expect(readme).toContain(license);
+  }
+});
