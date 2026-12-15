@@ -49,7 +49,9 @@ on its own while a user can still invoke it.
   `~/.agents/skills/`. Also `/etc/codex/skills/` and bundled system skills.
   Follows symlinked skill folders.
 - Invoke: `$skill-name`, or pick one from `/skills`.
-- Fresh run: `codex exec "<prompt>"` (not confirmed on the skills page).
+- Fresh run: `codex exec "<prompt>"`. The page does not say whether skills load
+  in this mode. Source: <https://learn.chatgpt.com/codex/non-interactive-mode>,
+  read 2026-12-15 from a summary of the page.
 - Hide: `policy.allow_implicit_invocation: false` in a sidecar
   `agents/openai.yaml` inside the skill directory. Disable entirely with a
   `[[skills.config]]` entry and `enabled = false` in `~/.codex/config.toml`.
@@ -57,7 +59,7 @@ on its own while a user can still invoke it.
   developers.openai.com/codex/skills), read 2026-12-15 from a summary of the
   page, not a verbatim copy.
 
-### Grok Build (formerly Cursor's agent)
+### Grok Build
 
 - Paths, Agents Window: `.agents/skills/` and `.cursor/skills/` /
   `~/.agents/skills/` and `~/.cursor/skills/`.
@@ -94,9 +96,10 @@ on its own while a user can still invoke it.
 - Fresh run: `gemini -p "<prompt>"`. The docs do not say whether skills load in
   this mode.
 - Hide: none found. `/skills disable <name>` turns a skill off.
-- Source: <https://geminicli.com/docs/cli/skills/> (last updated 2026-04-30),
-  read 2026-12-15. The site says Antigravity CLI replaced Gemini CLI for unpaid
-  and Google One users on 2026-06-18.
+- Source: <https://geminicli.com/docs/cli/skills/> (last updated 2026-04-30) and
+  <https://geminicli.com/docs/cli/headless/> (last updated 2026-03-10), read
+  2026-12-15. The site says Antigravity CLI replaced Gemini CLI for unpaid and
+  Google One users on 2026-06-18.
 
 ### GitHub Copilot
 
