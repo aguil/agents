@@ -10,6 +10,25 @@ Entries from the next release onward are updated by
 [release-please](https://github.com/googleapis/release-please) when the release
 PR merges. See [docs/release-checklist.md](./docs/release-checklist.md).
 
+## [0.9.4](https://github.com/aguil/agents/compare/v0.9.3...v0.9.4) (2026-12-15)
+
+
+### Added
+
+* **skills:** add the skill-authoring playbook ([65d32c8](https://github.com/aguil/agents/commit/65d32c85c971f6333a673652146e868f6f7478c4))
+
+
+### Fixed
+
+* **skills:** install whole skill directories ([395fe17](https://github.com/aguil/agents/commit/395fe17c765010773c94fe19442dffb23984d5be))
+* **skills:** refuse any symlinked directory inside a skill ([50380e0](https://github.com/aguil/agents/commit/50380e077e329dab9a9d4c7f76b25036ecbf409a))
+* **skills:** replace a shipped file that became a directory ([d09e2d1](https://github.com/aguil/agents/commit/d09e2d194ce8e7842c901716ebfb3ccafccef72b))
+
+
+### Changed
+
+* **skills:** move playbooks from docs/skills to skills ([28db875](https://github.com/aguil/agents/commit/28db8759feef81a7d30014d7c203749e8f0aabd1))
+
 ## [0.9.3](https://github.com/aguil/agents/compare/v0.9.2...v0.9.3) (2026-11-11)
 
 
