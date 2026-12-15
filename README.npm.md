@@ -17,7 +17,20 @@ first, then `PATH` / `BUN_INSTALL`) and runs the inlined Bun bundle.
 npm install -g @aguil/agents
 ```
 
-(or `pnpm add -g @aguil/agents`, depending on how you manage global tooling)
+With pnpm, which also links the bundled skills:
+
+```bash
+pnpm add -g @aguil/agents   # pnpm 12.24 or later links skills globally
+pnpm approve -g             # approve skills, and bun's build script if wanted
+```
+
+pnpm links skills only into agent skill directories that already exist (such as
+`~/.agents/skills` or `~/.claude/skills`), or into the one belonging to the
+agent that runs pnpm. Delete hand-installed copies of these skills first: when a
+directory with the same name exists, pnpm links ours under a prefixed name such
+as `pnpm-@aguil+agents-code-review`, and links between playbooks then miss it or
+reach the old copy. `agents skills install` refuses to write into a pnpm-linked
+skill.
 
 A fresh install does **not** require a pre-existing Bun on `PATH`; npm installs
 the `bun` dependency and the shim resolves it.
@@ -50,9 +63,9 @@ harness-specific workflows, adapters, models, and configuration (including
 `.review-agent/` trees).
 
 Agent Skills playbooks for review/triage workflows live under
-[`docs/skills/`](https://github.com/aguil/agents/blob/main/docs/skills/README.md).
-After installing **`@aguil/agents`**, run **`agents doctor`**, then
+[`skills/`](https://github.com/aguil/agents/blob/main/skills/README.md). After
+installing **`@aguil/agents`**, run **`agents doctor`**, then
 **`agents skills list`** / **`agents skills install`** or
 **`agents skills install <id>`** (see **`agents doctor --help`** and
-**`agents skills --help`**); the publish tarball ships **`docs/skills/`** next
-to the bundled CLI.
+**`agents skills --help`**); the publish tarball ships **`skills/`** next to the
+bundled CLI.

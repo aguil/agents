@@ -5,11 +5,13 @@ example `agents code-review` and `agents triage`). They follow the
 [Agent Skills](https://agentskills.io/) layout (`SKILL.md` per skill directory)
 so they can be copied or symlinked into tool-specific skill roots.
 
-**Install scope:** **`agents skills install <id>`** copies **`SKILL.md` only**
-into **`~/.agents/skills/<id>/`**. Extra files under **`docs/skills/<id>/`**
-(e.g. **`scripts/`**) are **not** installed unless you extend the CLI or symlink
-the whole directory yourself—keep portable snippets in **`SKILL.md`**, or add a
-first-class CLI command for interactive workflows.
+**Install scope:** **`agents skills install <id>`** copies the whole
+**`skills/<id>/`** directory, including subdirectories such as **`references/`**
+or **`scripts/`**, into **`~/.agents/skills/<id>/`**. It records the files it
+wrote in **`.agents-install.json`**; a reinstall removes listed files that the
+new version dropped and leaves any other file alone. pnpm 12.24 and later can
+link these skills instead; see
+[From pnpm](https://github.com/aguil/agents/blob/main/docs/guide/install.md#from-pnpm-links-skills).
 
 | Playbook                                   | Directory                                                      |
 | ------------------------------------------ | -------------------------------------------------------------- |

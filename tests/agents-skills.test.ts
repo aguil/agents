@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { main as agentsMain } from "../packages/cli/src/index";
+import { AGENTS_PACK_ROOT, SKILLS_ROOT } from "../packages/cli/src/skills-pack";
 
 const REPO_ROOT = join(import.meta.dir, "..");
-const MANIFEST_PATH = join(REPO_ROOT, "docs/skills/skills.json");
-const DOC_SKILL = join(REPO_ROOT, "docs/skills/self-review-checks/SKILL.md");
+const MANIFEST_PATH = join(REPO_ROOT, "skills/skills.json");
+const DOC_SKILL = join(REPO_ROOT, "skills/self-review-checks/SKILL.md");
 
 test("skills manifest paths exist on disk", async () => {
   const raw = await readFile(MANIFEST_PATH, "utf8");
@@ -15,10 +16,33 @@ test("skills manifest paths exist on disk", async () => {
     readonly skills: readonly { readonly path: string }[];
   };
   for (const s of manifest.skills) {
-    const p = join(REPO_ROOT, "docs/skills", s.path);
+    const p = join(REPO_ROOT, "skills", s.path);
     expect(existsSync(p)).toBe(true);
   }
   expect(existsSync(DOC_SKILL)).toBe(true);
+});
+
+test("npm package ships the skills directory the CLI resolves at load", async () => {
+  // skills-pack.ts throws at import when skills/skills.json is missing, so a
+  // files list that drops the directory breaks every agents command.
+  const pkg = JSON.parse(
+    await readFile(
+      join(REPO_ROOT, "distribution/npm/cli-package.manifest.json"),
+      "utf8",
+    ),
+  ) as { files: string[] };
+  const skillsDir = relative(AGENTS_PACK_ROOT, SKILLS_ROOT)
+    .split(sep)
+    .join("/");
+  expect(skillsDir).toBe("skills");
+  expect(pkg.files).toContain(skillsDir);
+  expect(pkg.files).not.toContain("docs/skills");
+  const script = await readFile(
+    join(REPO_ROOT, "scripts/prepare-npm-publish.ts"),
+    "utf8",
+  );
+  expect(script).toContain('join(REPO_ROOT, "skills")');
+  expect(script).toContain('join(outDir, "skills")');
 });
 
 test("agents skills list exits 0 and prints self-review-checks", async () => {

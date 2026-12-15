@@ -81,8 +81,7 @@ agents pr-feedback select [--approve <id>] [--dismiss <id>] [--revoke <id>] [--l
 
 ## Typical workflow
 
-The
-[pr-feedback-response skill](../../docs/skills/pr-feedback-response/SKILL.md)
+The [pr-feedback-response skill](../../skills/pr-feedback-response/SKILL.md)
 describes the full operator playbook. The high-level steps:
 
 ```bash
@@ -105,5 +104,5 @@ agents pr-feedback submit --draft ./responses.json \
 - [triage.md](triage.md) — `agents triage --from pr-feedback`
 - [agentsd/pr-feedback.md](agentsd/pr-feedback.md) — automated pr-feedback via
   `agentsd`
-- [skills/pr-feedback-response](../../docs/skills/pr-feedback-response/SKILL.md)
-  — full operator playbook
+- [skills/pr-feedback-response](../../skills/pr-feedback-response/SKILL.md) —
+  full operator playbook

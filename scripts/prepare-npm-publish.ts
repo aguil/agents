@@ -171,14 +171,14 @@ async function main(): Promise<void> {
   }
   await copyFile(licenseSource, join(outDir, "LICENSE"));
 
-  const docsSkillsSource = join(REPO_ROOT, "docs", "skills");
-  if (await pathExists(docsSkillsSource)) {
-    await cp(docsSkillsSource, join(outDir, "docs", "skills"), {
+  const skillsSource = join(REPO_ROOT, "skills");
+  if (await pathExists(skillsSource)) {
+    await cp(skillsSource, join(outDir, "skills"), {
       recursive: true,
     });
   } else {
     console.error(
-      `Missing docs/skills at ${docsSkillsSource}; agents skills requires this tree in the publish pack.`,
+      `Missing skills at ${skillsSource}; agents skills requires this tree in the publish pack.`,
     );
     process.exitCode = 2;
     return;

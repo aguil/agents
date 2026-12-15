@@ -1,5 +1,5 @@
 /**
- * Resolve the published / dev layout root that contains `docs/skills/skills.json`
+ * Resolve the published / dev layout root that contains `skills/skills.json`
  * (walk upward from this module).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 
 const CLI_SRC_DIR = dirname(fileURLToPath(import.meta.url));
 
-function findDocsSkillsPackRoot(): string {
+function findSkillsPackRoot(): string {
   let dir = CLI_SRC_DIR;
   for (let i = 0; i < 10; i += 1) {
-    const marker = join(dir, "docs", "skills", "skills.json");
+    const marker = join(dir, "skills", "skills.json");
     if (existsSync(marker)) {
       return dir;
     }
@@ -22,13 +22,13 @@ function findDocsSkillsPackRoot(): string {
     dir = parent;
   }
   throw new Error(
-    "Could not locate docs/skills/skills.json (run from aguil/agents checkout or use an installed @aguil/agents layout that ships docs/skills/).",
+    "Could not locate skills/skills.json (run from aguil/agents checkout or use an installed @aguil/agents layout that ships skills/).",
   );
 }
 
-export const AGENTS_PACK_ROOT = findDocsSkillsPackRoot();
-export const DOCS_SKILLS_ROOT = join(AGENTS_PACK_ROOT, "docs", "skills");
-export const SKILLS_MANIFEST_PATH = join(DOCS_SKILLS_ROOT, "skills.json");
+export const AGENTS_PACK_ROOT = findSkillsPackRoot();
+export const SKILLS_ROOT = join(AGENTS_PACK_ROOT, "skills");
+export const SKILLS_MANIFEST_PATH = join(SKILLS_ROOT, "skills.json");
 
 /** Semver from the pack root `package.json` (`@aguil/agents`, dev or npm install). */
 export function readAgentsMonorepoVersion(): string {

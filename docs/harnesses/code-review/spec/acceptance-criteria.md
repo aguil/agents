@@ -4,7 +4,7 @@ One JSON file format carries the constraints a change is meant to satisfy. Two
 readers use it:
 
 - the author, in the constraint trace step of the
-  [`self-review-checks`](../../../skills/self-review-checks/SKILL.md) skill,
+  [`self-review-checks`](../../../../skills/self-review-checks/SKILL.md) skill,
   before marking a PR ready for review;
 - the code-review harness, in its optional `conformance` role
   ([ADR 0025](../../../adr/0025-plan-conformance-role.md)).
