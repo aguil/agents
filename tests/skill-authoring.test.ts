@@ -12,6 +12,28 @@ async function read(rel: string): Promise<string> {
   return await readFile(join(SKILL_DIR, rel), "utf8");
 }
 
+/** Collapse Markdown line wrapping so phrases can be matched across lines. */
+function flatten(markdown: string): string {
+  return markdown.replace(/\s+/g, " ");
+}
+
+function frontmatter(markdown: string): Map<string, string> {
+  const block = /^---\n([\s\S]*?)\n---\n/.exec(markdown);
+  expect(block).not.toBeNull();
+  const fields = new Map<string, string>();
+  let key = "";
+  for (const line of (block?.[1] ?? "").split("\n")) {
+    const m = /^([A-Za-z_-]+):\s*(.*)$/.exec(line);
+    if (m !== null) {
+      key = m[1];
+      fields.set(key, m[2] === ">-" ? "" : m[2]);
+    } else if (key.length > 0) {
+      fields.set(key, `${fields.get(key) ?? ""} ${line.trim()}`.trim());
+    }
+  }
+  return fields;
+}
+
 test("agents skills install skill-authoring installs SKILL.md and both references", async () => {
   const home = await mkdtemp(join(tmpdir(), "agents-skill-authoring-home-"));
   try {
@@ -37,5 +59,21 @@ test("agents skills install skill-authoring installs SKILL.md and both reference
     }
   } finally {
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("skill-authoring frontmatter is portable and within spec limits", async () => {
+  const fields = frontmatter(await read("SKILL.md"));
+  expect([...fields.keys()]).toEqual(["name", "description"]);
+  const name = fields.get("name") ?? "";
+  expect(name).toBe("skill-authoring");
+  expect(name.length).toBeLessThanOrEqual(64);
+  expect(name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  const description = fields.get("description") ?? "";
+  expect(description.length).toBeGreaterThan(0);
+  expect(description.length).toBeLessThanOrEqual(1024);
+  // The description says when to use the skill, not the steps it runs.
+  for (const step of ["baseline", "prune", "draft", "register"]) {
+    expect(description.toLowerCase()).not.toContain(step);
   }
 });
