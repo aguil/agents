@@ -99,3 +99,17 @@ test("skill-authoring stays short and ends each step on a check", async () => {
     expect(step).toContain("**Done when:**");
   }
 });
+
+test("skill-authoring requires a fresh-context run or an untested label", async () => {
+  const skill = flatten(await read("SKILL.md"));
+  expect(skill).toContain(
+    "A fresh-context run is a session that has not seen this conversation",
+  );
+  expect(skill).toContain("Running the task yourself does not count");
+  expect(skill).toContain(
+    "or no fresh-context run is available, continue but mark the skill **untested**",
+  );
+  expect(flatten(await read("references/evals.md"))).toContain(
+    "If no fresh-context run is possible, say so in your report and label the skill untested.",
+  );
+});
