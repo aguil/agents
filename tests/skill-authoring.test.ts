@@ -121,3 +121,13 @@ test("skill-authoring trigger tests use near misses, repeats and a hold-out", as
   expect(evals).toContain("Run every prompt three times");
   expect(evals).toContain("Hold back about 40% of the prompts");
 });
+
+test("every host in hosts.md names a source and the date it was read", async () => {
+  const hosts = await read("references/hosts.md");
+  const sections = hosts.split(/^### /m).slice(1);
+  expect(sections.length).toBeGreaterThanOrEqual(6);
+  for (const section of sections) {
+    expect(section).toMatch(/https:\/\//);
+    expect(flatten(section)).toMatch(/read \d{4}-\d{2}-\d{2}/);
+  }
+});
