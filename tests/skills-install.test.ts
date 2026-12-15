@@ -169,6 +169,16 @@ test("a symlinked directory inside the destination is refused", async () => {
   expect(existsSync(join(destDir, "SKILL.md"))).toBe(false);
 });
 
+test("a symlinked directory the install would not touch is still refused", async () => {
+  const target = join(root, "elsewhere");
+  await mkdir(target, { recursive: true });
+  await mkdir(destDir, { recursive: true });
+  await symlink(target, join(destDir, "mine"), "dir");
+  expect(await install()).toBe(1);
+  expect(existsSync(join(destDir, "SKILL.md"))).toBe(false);
+  expect(lines.some((l) => l.includes("mine is a symlink"))).toBe(true);
+});
+
 test("--dry-run writes and removes nothing", async () => {
   expect(await install(true)).toBe(0);
   expect(existsSync(destRoot)).toBe(false);

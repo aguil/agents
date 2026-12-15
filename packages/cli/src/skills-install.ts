@@ -7,6 +7,8 @@
  * alone. Refuses to write through symlinks, which is what a pnpm-linked skill
  * is.
  */
+
+import type { Dirent } from "node:fs";
 import {
   chmod,
   copyFile,
@@ -15,6 +17,7 @@ import {
   readdir,
   readFile,
   rmdir,
+  stat,
   unlink,
   writeFile,
 } from "node:fs/promises";
@@ -157,6 +160,31 @@ async function findSymlink(
     const st = await lstatOrNull(path);
     if (st?.isSymbolicLink()) {
       return path;
+    }
+  }
+  return await findDirectorySymlinkInside(destDir);
+}
+
+/** First symlink to a directory anywhere below `dir`, without following links. */
+async function findDirectorySymlinkInside(dir: string): Promise<string | null> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      const target = await stat(path).catch(() => null);
+      if (target?.isDirectory()) {
+        return path;
+      }
+    } else if (entry.isDirectory()) {
+      const found = await findDirectorySymlinkInside(path);
+      if (found !== null) {
+        return found;
+      }
     }
   }
   return null;
