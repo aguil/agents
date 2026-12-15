@@ -31,6 +31,26 @@ Config harness resolution is workspace `.agents` first, then `~/.agents`, then
 the packaged fallback. Use `--agents-dir <path>` or
 `AGENTS_CODE_REVIEW_AGENTS_DIR` for an explicit one-off override.
 
+## From pnpm (links skills)
+
+pnpm can install the CLI and link the bundled skills in one step:
+
+```bash
+pnpm add -g @aguil/agents   # pnpm 12.24 or later links skills globally
+pnpm approve -g             # approve skills, and bun's build script if wanted
+```
+
+pnpm links skills only into agent skill directories that already exist (such as
+`~/.agents/skills` or `~/.claude/skills`), or into the one belonging to the
+agent that runs pnpm. Delete hand-installed copies of these skills first: when a
+directory with the same name exists, pnpm links ours under a prefixed name such
+as `pnpm-@aguil+agents-code-review`, and links between playbooks then miss it or
+reach the old copy. `agents skills install` refuses to write into a pnpm-linked
+skill.
+
+With npm, mise, or a local build, install skills with `agents skills install`
+(see [utilities.md](utilities.md#agents-skills)).
+
 ## Local build (development / day-to-day)
 
 Install pinned tooling and build the CLI:

@@ -298,8 +298,9 @@ review (one or more)—do not assume rows.
 Keep **fzf** / **`jq`** snippets **in this playbook**, not under
 **`skills/code-review/scripts/`**.
 
-- **`agents skills install code-review`** copies **only** **`SKILL.md`** (see
-  **`agents skills --help`**).
+- **`agents skills install`** would copy a **`scripts/`** directory too. The
+  snippets stay here because they are short and the agent reads them with the
+  rest of the workflow.
 - **Preferred evolution:** an **`agents code-review inbox pick`** (or similar)
   in **`packages/cli`** with **`--workspace`** / **`--repos-root`** wired like
   **`list`**.

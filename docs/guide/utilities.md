@@ -44,7 +44,7 @@ agents skills list
 
 #### `install [skill-id]`
 
-Copy one or all skill `SKILL.md` files into `~/.agents/skills/<id>/`:
+Copy one or all skill directories into `~/.agents/skills/<id>/`:
 
 ```bash
 # Install all manifest skills
@@ -53,13 +53,22 @@ agents skills install
 # Install a single skill by ID
 agents skills install pr-feedback-response
 
-# Preview what would be installed without writing
+# List the files it would copy and remove, without writing
 agents skills install --dry-run
 ```
 
 Canonical skill playbooks live under `skills/<id>/` in the `aguil/agents`
-repository. After installation they are available at
-`~/.agents/skills/<id>/SKILL.md`.
+repository. Install copies every file in that directory, including
+subdirectories, to `~/.agents/skills/<id>/` and keeps executable bits.
+
+It records the copied files in `~/.agents/skills/<id>/.agents-install.json`. A
+reinstall removes listed files that the new version no longer ships and leaves
+files that are not on the list, such as your own notes. The first install over
+an older copy has no list, so it overwrites shipped files and removes nothing.
+
+If `~/.agents/skills/<id>`, or a directory inside it, is a symlink, install
+refuses that skill and changes nothing there. pnpm-linked skills are symlinks.
+When installing all skills, the others still install and the command exits 1.
 
 ### Skill compatibility
 

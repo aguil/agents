@@ -1,10 +1,9 @@
 /**
  * `agents skills` — list manifest, install playbooks to ~/.agents/skills/.
  */
-import { existsSync } from "node:fs";
-import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { installSkill } from "./skills-install";
 import {
   loadSkillsManifest,
   SKILLS_ROOT,
@@ -49,12 +48,17 @@ export function renderSkillsHelp(req: SkillsHelpRequest): string {
 
 Commands:
   list                 Print skills/skills.json
-  install [skill-id]   Copy SKILL.md(s) into ~/.agents/skills/<id>/; omit id to install all manifest skills (--dry-run to preview)
+  install [skill-id]   Copy each skill directory into ~/.agents/skills/<id>/; omit id to install all manifest skills (--dry-run to preview)
 
 Environment:
   AGENTS_CLI           Optional; used by agents doctor (see agents doctor --help)
 
 Canonical playbooks live under skills/<id>/ in the aguil/agents repository.
+
+Install copies every file in the skill's directory and records them in
+~/.agents/skills/<id>/.agents-install.json. A reinstall removes files on that
+list that the new version no longer ships and leaves other files alone. A
+symlinked destination (for example one linked by pnpm) is refused.
 
 Verify CLI semver vs bundled skills: agents doctor
 `;
@@ -82,39 +86,12 @@ async function installOneSkill(
   skill: SkillManifestEntry,
   dryRun: boolean,
 ): Promise<number> {
-  const src = join(SKILLS_ROOT, skill.path);
-  if (!existsSync(src)) {
-    console.error(`Missing skill file: ${src}`);
-    return 1;
-  }
-  const home = homedir();
-  const destDir = join(home, ".agents", "skills", skill.id);
-  const destFile = join(destDir, "SKILL.md");
-
-  const unixMk = `mkdir -p "${destDir}"`;
-  const unixCp = `cp "${src}" "${destFile}"`;
-  const psMk = `New-Item -ItemType Directory -Force -Path "${destDir.replaceAll("/", "\\")}"`;
-  const psCp = `Copy-Item -Path "${src.replaceAll("/", "\\")}" -Destination "${destFile.replaceAll("/", "\\")}" -Force`;
-
-  console.log(
-    "# Install into Cursor-style global skills tree (Unix / Git Bash)",
-  );
-  console.log(unixMk);
-  console.log(unixCp);
-  console.log("");
-  console.log("# Same targets (Windows PowerShell)");
-  console.log(psMk);
-  console.log(psCp);
-  console.log("");
-
-  if (!dryRun) {
-    await mkdir(destDir, { recursive: true });
-    await copyFile(src, destFile);
-    console.log(`Wrote: ${destFile}`);
-  } else {
-    console.log("(dry-run: no files written)");
-  }
-  return 0;
+  return await installSkill({
+    skill,
+    sourceRoot: SKILLS_ROOT,
+    destRoot: join(homedir(), ".agents", "skills"),
+    dryRun,
+  });
 }
 
 async function cmdInstall(skillId: string, dryRun: boolean): Promise<number> {
