@@ -116,7 +116,7 @@ so it is upheld in review.
   rather than discards, publishing unsubstantiated findings visibly but outside
   the gate; the eleven-substring prose heuristic is deleted; spec increments to
   0.4, additive in format but not in behavior, partially superseding ADR 0015
-  §4.
+  §4. Partially superseded by ADR 0030 on §4's exclusion from triage.
 - [0020-cursor-force-opt-in-and-sandbox-default.md](0020-cursor-force-opt-in-and-sandbox-default.md)
   — ADR 0020: Cursor `--force` is opt-in; unforced runs default to
   `--sandbox enabled` so hook `ask` / `exec.unknown` escalation remains
@@ -187,3 +187,10 @@ so it is upheld in review.
   in `error`; without `--strict` it stays "no result" and status is unchanged.
   Partially supersedes ADR 0025's consequence that unreported rows do not move
   run status.
+- [0030-triage-keeps-unsubstantiated-findings.md](0030-triage-keeps-unsubstantiated-findings.md)
+  — ADR 0030: `agents triage` puts every code-review finding in `items` except a
+  `not_reproduced` one, marks an unsubstantiated item, and lists what it left
+  out in `omitted`; the envelope's `schemaVersion` and `spec_version` do not
+  change; `agentsd` holds back a review with an untested finding; run status
+  still ignores unsubstantiated findings, so a run with nothing else reports
+  `passed`. Partially supersedes ADR 0019 §4, for triage only.

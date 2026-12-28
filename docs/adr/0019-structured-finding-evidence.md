@@ -1,11 +1,16 @@
 # ADR 0019: finding validation carries structured evidence; `builtin:actionable` stops discarding findings
 
-**Status:** Accepted
+**Status:** Partially superseded by ADR 0030
 
 **Status history:**
 
 - 2026-07-29 — Proposed.
 - 2026-08-02 — Accepted: merged in #161.
+- 2026-12-28 — Partially superseded by ADR 0030: §4's exclusion of
+  unsubstantiated findings from triage ingest. Triage now keeps them, marked,
+  except a `not_reproduced` one, which the envelope lists as omitted. The rest
+  of §4 stands, including their exclusion from run status, and so does every
+  other decision in this ADR.
 
 **Context:** `builtin:actionable` is the finding filter every code-review run
 applies, declared as `filtering.findings: [builtin:actionable]` in
