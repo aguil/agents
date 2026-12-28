@@ -18,6 +18,7 @@ export {
   type PrFeedbackDocumentV1,
   type PrFeedbackItemV1,
   type PrFeedbackResponsesDocumentV1,
+  type PrFeedbackTrustedText,
 } from "./types";
 export {
   defaultPrFeedbackSettings,

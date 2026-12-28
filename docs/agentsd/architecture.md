@@ -60,8 +60,10 @@ setting.
   the same CLI boundaries as the code-review harness.
 - PR feedback **fix** workers run only for operator-**approved** PRs
   (interactive selection via `agents pr-feedback select` after notification).
-  Treat review-thread bodies as operational input; use trusted reviewers on
-  approved PRs.
+  The agent sees only comments by the repository's owners, members and
+  collaborators, because anyone can comment on a public pull request. Those
+  comments are operational input, so approve only PRs where you trust the people
+  with access.
 
 ## `app_server` runtime (`json_rpc_session_v1`)
 

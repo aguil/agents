@@ -8,6 +8,9 @@ import type { PrFeedbackItemV1 } from "./types";
 const THREAD_PAGE_CAP = 10;
 const COMMENT_PAGE_SIZE = 100;
 const COMMENT_PAGE_CAP = 10;
+const COMMENT_NODES = "nodes{body author{login} authorAssociation createdAt}";
+/** Associations GitHub gives people the repository has let in. */
+const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const PRIVATE_FILE_MODE = 0o600;
 
 interface CommentPage {
@@ -19,6 +22,7 @@ interface CommentPage {
 interface ThreadCommentNode {
   readonly body?: string;
   readonly author?: { readonly login?: string };
+  readonly authorAssociation?: string;
   readonly createdAt?: string;
 }
 
@@ -177,7 +181,7 @@ async function fetchThreadCommentPage(
     "... on PullRequestReviewThread{",
     `comments(first:${COMMENT_PAGE_SIZE},after:$after){`,
     "pageInfo{hasNextPage endCursor}",
-    "nodes{body author{login} createdAt}",
+    COMMENT_NODES,
     "}",
     "}",
     "}",
@@ -249,7 +253,7 @@ async function fetchThreadCommentsBatch(
     "... on PullRequestReviewThread{",
     `id comments(first:${COMMENT_PAGE_SIZE}){`,
     "pageInfo{hasNextPage endCursor}",
-    "nodes{body author{login} createdAt}",
+    COMMENT_NODES,
     "}",
     "}",
     "}",
@@ -382,6 +386,10 @@ export async function collectUnresolvedReviewThreads(
         continue;
       }
       const detail = threadDetail(humanComments);
+      const trustedComments = humanComments.filter((c) =>
+        TRUSTED_ASSOCIATIONS.has(c.authorAssociation ?? ""),
+      );
+      const trustedDetail = threadDetail(trustedComments);
       const firstBody =
         typeof humanComments[0]?.body === "string" ? humanComments[0].body : "";
       const authorLogin = humanComments[0]?.author?.login ?? "unknown";
@@ -400,6 +408,14 @@ export async function collectUnresolvedReviewThreads(
         severity: defaultSeverity,
         title: threadTitle(firstBody),
         detail,
+        ...(trustedDetail.length > 0
+          ? {
+              trusted: {
+                title: threadTitle(trustedComments[0]?.body ?? ""),
+                detail: trustedDetail,
+              },
+            }
+          : {}),
         anchors: path !== undefined ? [{ path, line }] : [],
         source: {
           producer: "pr-feedback",

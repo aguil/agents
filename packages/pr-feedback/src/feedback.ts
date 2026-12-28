@@ -3,6 +3,7 @@ import {
   PR_FEEDBACK_SCHEMA_ID,
   type PrFeedbackDocumentV1,
   type PrFeedbackItemV1,
+  type PrFeedbackTrustedText,
 } from "./types";
 
 const SEVERITIES = new Set<FindingSeverity>(["critical", "warning"]);
@@ -21,6 +22,22 @@ function parsePullNumber(raw: unknown): number {
     throw new Error("pullNumber must be a positive integer.");
   }
   return pullNumber;
+}
+
+function parseTrusted(
+  raw: unknown,
+  index: number,
+): PrFeedbackTrustedText | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  const { title, detail } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof title !== "string" || typeof detail !== "string") {
+    throw new Error(
+      `items[${index}].trusted must have a title and a detail string.`,
+    );
+  }
+  return { title, detail };
 }
 
 function parseItem(entry: unknown, index: number): PrFeedbackItemV1 {
@@ -50,6 +67,7 @@ function parseItem(entry: unknown, index: number): PrFeedbackItemV1 {
   if (detail.trim().length === 0) {
     throw new Error(`items[${index}].detail is required.`);
   }
+  const trusted = parseTrusted(o.trusted, index);
   if (!Array.isArray(o.anchors)) {
     throw new Error(`items[${index}].anchors must be an array.`);
   }
@@ -102,6 +120,7 @@ function parseItem(entry: unknown, index: number): PrFeedbackItemV1 {
     severity: severity as FindingSeverity,
     title,
     detail,
+    ...(trusted !== undefined ? { trusted } : {}),
     anchors,
     source: { producer: "pr-feedback", threadId, authorLogin },
   };

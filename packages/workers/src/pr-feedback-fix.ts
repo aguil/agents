@@ -2,6 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createRunId, ensureDirectory } from "@aguil/agents-core";
 import { collectAgentRun } from "@aguil/agents-execution";
+import type {
+  PrFeedbackItemV1,
+  PrFeedbackTrustedText,
+} from "@aguil/agents-pr-feedback";
 import type { WorkItem } from "@aguil/agents-tracker";
 import type { TriageEnvelopeV1, TriageItemV1 } from "@aguil/agents-triage";
 import { TRIAGE_ENVELOPE_SCHEMA_ID } from "@aguil/agents-triage";
@@ -45,6 +49,7 @@ export async function readTriageQueueFile(
 
 function buildFixPrompt(input: {
   readonly item: TriageItemV1;
+  readonly trusted: PrFeedbackTrustedText;
   readonly repository: string;
   readonly pullNumber: number;
   readonly workItemId: string;
@@ -56,11 +61,11 @@ function buildFixPrompt(input: {
     `Address PR review feedback item ${input.item.id} on ${input.repository}#${input.pullNumber}.`,
     `Work item: ${input.workItemId}`,
     "",
-    `Title: ${input.item.title}`,
+    `Title: ${input.trusted.title}`,
     `Severity: ${input.item.severity}`,
     `Kind: ${input.item.kind}`,
     "",
-    input.item.detail,
+    input.trusted.detail,
     "",
     anchorLines.length > 0 ? `Anchors: ${anchorLines}` : "",
     "",
@@ -77,11 +82,16 @@ function buildFixPrompt(input: {
  * gets a new or edited comment. A fix does not resolve its thread, so without
  * that limit every poll would pay for the same runs.
  *
+ * Only comments by the repository's owners, members and collaborators count, or
+ * reach the agent. A thread without one gets no run.
+ *
  * `itemCommits` also holds the earlier result of each thread skipped this time.
  */
 export async function runPrFeedbackFixes(input: {
   readonly item: WorkItem;
   readonly triageDir: string;
+  /** The items the triage queue was built from. */
+  readonly feedbackItems: readonly PrFeedbackItemV1[];
   readonly hostWorkspacePath: string;
   readonly scratchpadRoot: string;
   readonly definition: WorkflowDefinition;
@@ -141,16 +151,35 @@ export async function runPrFeedbackFixes(input: {
   let failed = 0;
   let commitVerified = 0;
   const itemCommits: Record<string, PrFeedbackItemCommitRecord> = {};
-  const unattempted = envelope.items.filter((triageItem) => {
-    const previous = attempts[triageItem.id];
-    if (previous?.threadHash !== reviewThreadHash(triageItem)) {
-      return true;
+  const trustedById = new Map(
+    input.feedbackItems.map((item) => [item.id, item.trusted]),
+  );
+  const untrustedIds: string[] = [];
+  const unattempted = envelope.items.flatMap((triageItem) => {
+    const trusted = trustedById.get(triageItem.id);
+    if (trusted === undefined) {
+      untrustedIds.push(triageItem.id);
+      return [];
     }
-    itemCommits[triageItem.id] = previous.result;
-    return false;
+    const previous = attempts[triageItem.id];
+    if (previous?.threadHash === reviewThreadHash(trusted)) {
+      itemCommits[triageItem.id] = previous.result;
+      return [];
+    }
+    return [{ triageItem, trusted }];
   });
+  if (untrustedIds.length > 0) {
+    console.warn(
+      JSON.stringify({
+        event: "pr_feedback_fix_skipped_untrusted",
+        work_item_id: input.item.id,
+        triage_item_ids: untrustedIds,
+      }),
+    );
+  }
   const recordAttempt = async (
     triageItem: TriageItemV1,
+    trusted: PrFeedbackTrustedText,
     result: PrFeedbackItemCommitRecord,
   ): Promise<void> => {
     itemCommits[triageItem.id] = result;
@@ -159,7 +188,7 @@ export async function runPrFeedbackFixes(input: {
       return;
     }
     attempts[triageItem.id] = {
-      threadHash: reviewThreadHash(triageItem),
+      threadHash: reviewThreadHash(trusted),
       result,
     };
     await writePrFeedbackFixAttempts(
@@ -170,12 +199,13 @@ export async function runPrFeedbackFixes(input: {
   };
 
   const items = unattempted.slice(0, maxItems);
-  for (const triageItem of items) {
+  for (const { triageItem, trusted } of items) {
     const runId = createRunId("pr-feedback-fix");
     const scratchpadPath = join(input.scratchpadRoot, runId);
     await ensureDirectory(scratchpadPath);
     const prompt = buildFixPrompt({
       item: triageItem,
+      trusted,
       repository,
       pullNumber,
       workItemId: input.item.id,
@@ -212,7 +242,7 @@ export async function runPrFeedbackFixes(input: {
     const runStatus = result.result.status;
     if (runStatus === "failed" || runStatus === "timed_out") {
       failed += 1;
-      await recordAttempt(triageItem, {
+      await recordAttempt(triageItem, trusted, {
         sha: null,
         verified: false,
         replyOnly: false,
@@ -235,7 +265,7 @@ export async function runPrFeedbackFixes(input: {
       baseHeadSha,
       triageItemId: triageItem.id,
     });
-    await recordAttempt(triageItem, {
+    await recordAttempt(triageItem, trusted, {
       sha: verification.sha,
       verified: verification.verified,
       replyOnly: verification.replyOnly,

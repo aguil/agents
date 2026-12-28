@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { TriageItemV1 } from "@aguil/agents-triage";
+import type { PrFeedbackTrustedText } from "@aguil/agents-pr-feedback";
 import type { PrFeedbackItemCommitRecord } from "./pr-feedback-work-report";
 
 const PR_FEEDBACK_FIX_ATTEMPTS_SCHEMA_ID = "pr-feedback-fix-attempts/v1";
 
 /** The last fix run for one review thread, whatever its outcome. */
 export interface PrFeedbackFixAttempt {
-  /** Hash of the thread's comments at the time, so a new comment shows. */
+  /** Hash of the thread's trusted comments, so that a new one shows. */
   readonly threadHash: string;
   readonly result: PrFeedbackItemCommitRecord;
 }
@@ -20,8 +20,8 @@ export type PrFeedbackFixAttempts = Record<string, PrFeedbackFixAttempt>;
  * Hashes the comments alone. Anchors and severity change without anyone
  * replying, for example when a push moves the commented line.
  */
-export function reviewThreadHash(item: TriageItemV1): string {
-  return createHash("sha256").update(item.detail).digest("hex");
+export function reviewThreadHash(trusted: PrFeedbackTrustedText): string {
+  return createHash("sha256").update(trusted.detail).digest("hex");
 }
 
 /**

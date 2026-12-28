@@ -127,6 +127,7 @@ export async function runPrFeedbackWorker(input: {
     fixStats = await runPrFeedbackFixes({
       item: input.item,
       triageDir,
+      feedbackItems: document.items,
       hostWorkspacePath: input.hostWorkspacePath,
       scratchpadRoot: join(input.workspacePath, ".agents-pr-feedback-fixes"),
       definition: input.definition,
