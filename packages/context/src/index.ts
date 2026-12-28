@@ -824,8 +824,15 @@ async function runBoundedCommand(
         proc.kill(signal);
       } catch {}
     };
+    const readers: { cancel(): Promise<void> }[] = [];
     const terminate = (): void => {
       kill("SIGTERM");
+      // The signal reaches only the direct child. Anything it started can
+      // outlive it with the pipes still open, so stop reading rather than wait
+      // for them to close.
+      for (const reader of readers) {
+        void reader.cancel().catch(() => undefined);
+      }
       hardKillTimer = setTimeout(() => kill("SIGKILL"), 1_000);
     };
     const timeoutTimer =
@@ -841,6 +848,7 @@ async function runBoundedCommand(
         return "";
       }
       const reader = proc.stdout.getReader();
+      readers.push(reader);
       const decoder = new TextDecoder();
       const chunks: string[] = [];
       const cap = maxBytes + 1;
@@ -858,7 +866,6 @@ async function runBoundedCommand(
           if (bytesRead === cap) {
             hitCap = true;
             terminate();
-            await reader.cancel().catch(() => undefined);
             break;
           }
         }
@@ -873,6 +880,7 @@ async function runBoundedCommand(
         return;
       }
       const reader = proc.stderr.getReader();
+      readers.push(reader);
       try {
         while (true) {
           if ((await reader.read()).done) {
