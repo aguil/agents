@@ -102,8 +102,11 @@ export async function runCodeReviewWorker(input: {
     const reportPath = join(scratchpadRoot, result.runId, "report.md");
     let triageItemCount = 0;
     try {
+      // The result is under the item workspace, which `workspace.root` usually
+      // puts outside the host checkout, and triage only reads inside the root
+      // it is given.
       triageItemCount = await countCodeReviewTriageItems({
-        workspacePath: input.hostWorkspacePath,
+        workspacePath: input.workspacePath,
         resultPath,
       });
     } catch (error) {
