@@ -10,6 +10,22 @@ Entries from the next release onward are updated by
 [release-please](https://github.com/googleapis/release-please) when the release
 PR merges. See [docs/release-checklist.md](./docs/release-checklist.md).
 
+## [0.9.5](https://github.com/aguil/agents/compare/v0.9.4...v0.9.5) (2026-12-28)
+
+
+### Fixed
+
+* **context:** stop waiting for a stopped command's children ([9ecd088](https://github.com/aguil/agents/commit/9ecd08822928cd87655489c4101439095cc51595))
+* **publish:** hold a review back when its triage count failed ([5e81ba6](https://github.com/aguil/agents/commit/5e81ba68dc0751f0859338156c41b5bf9fd2e7e9))
+* **triage:** keep findings the reviewer could not test ([f0edde6](https://github.com/aguil/agents/commit/f0edde6d7bc1dcd59327351376851b0b6a52e869))
+* **workers:** count triage items inside the item workspace ([da03e45](https://github.com/aguil/agents/commit/da03e453e1ea6e842c9330ee02d330ff3049d373))
+* **workers:** do not count a fake adapter pass as a fix attempt ([5a78e2f](https://github.com/aguil/agents/commit/5a78e2f061da554d7afe718ad26c23549937d925))
+* **workers:** keep outsiders' comments from the PR feedback fix agent ([2d64307](https://github.com/aguil/agents/commit/2d64307a157097093870de876cee466b6b641387))
+* **workers:** run one PR feedback fix at a time in a checkout ([1c19ed8](https://github.com/aguil/agents/commit/1c19ed8ec2e5a5c4849fd25b934a19207e7f0788))
+* **workers:** run the fix agent once per review thread ([5b70492](https://github.com/aguil/agents/commit/5b70492a37921c22d0d6c00cf825e562a1769bea))
+* **workers:** skip the PR feedback fix pass for the fake adapter ([f4d91b1](https://github.com/aguil/agents/commit/f4d91b123b9e62d2e9c8fe4fd6b8f9e3c73ec3d5))
+* **workers:** triage PR feedback in a workspace outside the checkout ([ed40691](https://github.com/aguil/agents/commit/ed406917ea492e5ed8b78f50e4307ca74a5d3f33))
+
 ## [0.9.4](https://github.com/aguil/agents/compare/v0.9.3...v0.9.4) (2026-12-15)
 
 
