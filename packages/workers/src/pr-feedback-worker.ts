@@ -89,8 +89,11 @@ export async function runPrFeedbackWorker(input: {
   let triageItemCount = document.items.length;
   let triageDir: string | undefined;
   try {
+    // `feedback.json` is under the item workspace, which `workspace.root`
+    // usually puts outside the host checkout, and triage only reads and writes
+    // inside the root it is given.
     const triage = await writePrFeedbackTriageQueue({
-      workspacePath: input.hostWorkspacePath,
+      workspacePath: input.workspacePath,
       feedbackPath,
       outputDir,
     });
@@ -138,7 +141,7 @@ export async function runPrFeedbackWorker(input: {
         });
         document = refreshed.document;
         const retriage = await writePrFeedbackTriageQueue({
-          workspacePath: input.hostWorkspacePath,
+          workspacePath: input.workspacePath,
           feedbackPath,
           outputDir,
         });
