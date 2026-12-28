@@ -51,8 +51,25 @@ Verify in **`triage-queue.json`** under
 **`.agents-triage/<producerShort>-<hash12>/`**, a scratch **`--output`**, or
 **`--stdout --format json`** (same **`items`** field everywhere).
 **`agents code-review`** persists **`findings`** in **`result.json`**; ingest
-copies them into triage **`items`** (typically 1:1) that you drain via fixes or
-explicitly sign off in notes.
+copies each one into triage **`items`**, which you drain via fixes or explicitly
+sign off in notes. The one exception is a finding the reviewer checked and could
+not reproduce: ingest lists it in **`omitted`** with a **`reason`**
+(`not_reproduced`). So **`items.length + omitted.length`** equals
+**`findings.length`**, and a finding missing from **`items`** is in
+**`omitted`**.
+
+If the envelope has no **`omitted`** list, an older CLI wrote it, and that CLI
+left untested findings out without saying so. Work from **`findings`** in
+**`result.json`** instead: an empty **`items`** does not show that you are done.
+
+### Marked items
+
+An item with **`source.unsubstantiated: "true"`** is one the reviewer did not
+prove: it could not run the check (`validationStatus: "not_run"`), or it cited
+no evidence. That says something about the review, not about whether the defect
+is real. Treat it like any other item: reproduce it, then fix it, or give it a
+disposition (**§4**) that says what you checked. Never drop an item because it
+is marked.
 
 ## Reporting work done
 
@@ -70,9 +87,11 @@ wrap-ups, checkpoints). Prefer **facts from artifacts** over paraphrase.
    **`finding.title`** (add **`severity`** if useful). Optionally paste or point
    to **`report.md`** under the same run directory.
 3. **Triage:** Absolute path to **`triage-queue.json`** (and slug dir or
-   **`--stdout`** ingest); **`items.length`**. When **`items.length > 0`**, line
-   up **`items[].id`** + **`items[].title`** with the **`findings`** list
-   (`items` mirror ingested findings for this producer).
+   **`--stdout`** ingest); **`items.length`** and **`omitted.length`**, which
+   add up to **`findings.length`**. When **`items.length > 0`**, line up
+   **`items[].id`** + **`items[].title`** with the **`findings`** list, and say
+   which items are marked **`unsubstantiated`**. List each **`omitted`** entry
+   with its **`reason`**.
 4. **Disposition:** **`items.length === 0`** on the **final** pipeline, **or**
    for every **`item`/finding left**, state **`false_positive`**,
    **`accepted_risk`** (+ ADR/issue), or **`deferred`** (+ ticket) in the same
@@ -284,8 +303,9 @@ version.
       `--model`); capture **`runId`**, **`result.json`** path, and full
       **`findings`** list (**`id`**, **`title`**, **`severity`**) → **§2**.
 - [ ] **Triage:** `agents triage` into `.agents-triage/...` or a scratch
-      **`--output`** dir; capture **`triage-queue.json`** path and
-      **`items.length`** (**`items`** should mirror **`findings`**) → **§3**.
+      **`--output`** dir; capture **`triage-queue.json`** path,
+      **`items.length`** and **`omitted.length`** (together they should equal
+      **`findings.length`**) → **§3**.
 - [ ] **Fix:** address **`findings`** / **`items`** one at a time; **each** fix
       that touches the tree gets **its own commit** (see
       [One commit per actionable finding](#one-commit-per-actionable-finding-required));
@@ -350,8 +370,8 @@ Compose the **six-part work report** from
   **`findings.length === 0`**, say so explicitly; otherwise list **`id` +
   title** (and note **`report.md`** path when handy).
 - §3 Final **`triage-queue.json`** (or stdout ingest) — **`items.length === 0`**
-  is the automation bar; **`items`** should match **`findings`** on fresh ingest
-  for this producer.
+  is the automation bar; on fresh ingest **`items`** and **`omitted`** together
+  account for every one of **`findings`**.
 - §4 **Disposition** — **`items`/findings drained by code**, or each remainder
   tagged **`false_positive`**, **`accepted_risk`** (ADR/issue link),
   **`deferred`** (ticket)—in the report text, not only in stray chat.
