@@ -100,7 +100,9 @@ export async function runCodeReviewWorker(input: {
 
     const resultPath = join(scratchpadRoot, result.runId, "result.json");
     const reportPath = join(scratchpadRoot, result.runId, "report.md");
-    let triageItemCount = 0;
+    // Stays undefined when the count fails, so the publish gate can tell that
+    // apart from an empty queue.
+    let triageItemCount: number | undefined;
     try {
       // The result is under the item workspace, which `workspace.root` usually
       // puts outside the host checkout, and triage only reads inside the root
@@ -132,7 +134,7 @@ export async function runCodeReviewWorker(input: {
     });
 
     logPublishOutcome(input.item, publishResult.decision, {
-      triage_item_count: triageItemCount,
+      triage_item_count: triageItemCount ?? null,
       findings_count: result.findings.length,
       publish_executed: publishResult.executed,
       review_url: publishResult.reviewUrl,
@@ -150,7 +152,7 @@ export async function runCodeReviewWorker(input: {
           result_path: resultPath,
           report_path: reportPath,
           findings_count: result.findings.length,
-          triage_item_count: triageItemCount,
+          triage_item_count: triageItemCount ?? null,
           operator_hint: publishResult.decision.operatorHint,
         }),
       );

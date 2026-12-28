@@ -5,11 +5,12 @@ import {
   mkdtemp,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import type { Finding } from "@aguil/agents-core";
+import { agentsCodeReviewRunsRoot, type Finding } from "@aguil/agents-core";
 
 /**
  * Runs the real code-review worker up to the pull request. A stub `gh` on PATH
@@ -131,6 +132,15 @@ async function runWorker(input: {
   };
 }
 
+/** Puts the run's `result.json` where triage refuses to read it. */
+async function makeTriageCountFail(): Promise<void> {
+  const elsewhere = join(dir, "elsewhere");
+  const runsRoot = agentsCodeReviewRunsRoot(itemWorkspace);
+  await mkdir(elsewhere);
+  await mkdir(join(runsRoot, ".."), { recursive: true });
+  await symlink(elsewhere, runsRoot);
+}
+
 test("a workspace outside the host checkout still has its triage items counted", async () => {
   const run = await runWorker({ findings: [warning] });
   expect(run.triageFailed).toBe(false);
@@ -146,3 +156,28 @@ test("a clean review in a workspace outside the host checkout is posted", async 
   expect(run.posted).toBe(true);
   expect(run.status).toBe("succeeded");
 });
+
+test("a failed triage count holds the review back", async () => {
+  await makeTriageCountFail();
+  const run = await runWorker({ findings: [warning] });
+  expect(run.triageFailed).toBe(true);
+  expect(run.posted).toBe(false);
+  expect(run.decision?.publish_skipped_reason).toBe("triage_count_failed");
+  expect(run.decision?.triage_item_count).toBeNull();
+});
+
+for (const [name, frontMatter] of [
+  ["require_empty_triage: false", "    require_empty_triage: false\n"],
+  [
+    "publish_with_findings: true",
+    "policy:\n  code_review:\n    publish_with_findings: true\n",
+  ],
+] as const) {
+  test(`a failed triage count still posts under ${name}`, async () => {
+    await makeTriageCountFail();
+    const run = await runWorker({ findings: [warning], frontMatter });
+    expect(run.triageFailed).toBe(true);
+    expect(run.posted).toBe(true);
+    expect(run.status).toBe("succeeded");
+  });
+}

@@ -40,6 +40,22 @@ test("evaluateCodeReviewPublish blocks pending when triage has items", () => {
   expect(decision.skipReason).toBe("triage_items_nonzero");
 });
 
+test("evaluateCodeReviewPublish blocks pending when the triage count failed", () => {
+  const decision = evaluateCodeReviewPublish({
+    publish: {
+      ...publishOff,
+      codeReview: { ...publishOff.codeReview, mode: "pending" },
+    },
+    result: { runId: "r1", status: "passed", findings: [], artifacts: [] },
+    resultPath: "/tmp/result.json",
+    triageItemCount: undefined,
+    isDryRunPath: false,
+    prNumber: 1,
+  });
+  expect(decision.shouldPublish).toBe(false);
+  expect(decision.skipReason).toBe("triage_count_failed");
+});
+
 test("evaluatePrFeedbackPublish blocks submit without responses path", () => {
   const decision = evaluatePrFeedbackPublish({
     publish: {

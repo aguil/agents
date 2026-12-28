@@ -14,6 +14,7 @@ export type PublishSkipReason =
   | "status_error"
   | "status_failed"
   | "triage_items_nonzero"
+  | "triage_count_failed"
   | "dry_run_artifact"
   | "placeholder_adapter"
   | "pr_unresolved"
@@ -27,7 +28,8 @@ export interface CodeReviewPublishInput {
   readonly publish: WorkflowPublishConfig;
   readonly result: HarnessRunResult;
   readonly resultPath: string;
-  readonly triageItemCount: number;
+  /** `undefined` when the queue could not be counted, which is not empty. */
+  readonly triageItemCount: number | undefined;
   readonly isDryRunPath: boolean;
   readonly prNumber?: number;
   readonly reviewedHeadSha?: string;
@@ -80,8 +82,14 @@ export function evaluateCodeReviewPublish(
       "code-review post",
     );
   }
-  if (cfg.requireEmptyTriage && input.triageItemCount > 0) {
-    return off("triage_items_nonzero", input.resultPath, "code-review post");
+  if (cfg.requireEmptyTriage && input.triageItemCount !== 0) {
+    return off(
+      input.triageItemCount === undefined
+        ? "triage_count_failed"
+        : "triage_items_nonzero",
+      input.resultPath,
+      "code-review post",
+    );
   }
   if (input.prNumber === undefined) {
     return off(
