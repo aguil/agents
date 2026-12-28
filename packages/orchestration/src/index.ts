@@ -765,9 +765,9 @@ async function readPrompt(
  *
  * The marker is derived state written by `builtin:actionable` (ADR 0019 §4),
  * which runs downstream of here, so one present at collection time can only
- * have come from the agent — and every consumer of `result.findings` treats it
- * as authority to keep the finding out of run status and the triage queue.
- * Stripping at the single point where findings enter the result means no
+ * have come from the agent — and run status and `code-review post` treat it as
+ * authority to leave the finding out. (Triage reads the finding's validation
+ * instead, ADR 0030 §2.) Stripping at the single point where findings enter the result means no
  * consumer has to defend itself.
  */
 function withoutSuppliedMarker(finding: Finding): Finding {

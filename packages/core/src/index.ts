@@ -98,7 +98,9 @@ export interface Finding {
   /**
    * Set by the output pipeline when `validation.status` is not `verified`, or
    * when `validation.evidence` is absent or empty. Such findings are reported,
-   * but excluded from run status and from triage ingest (ADR 0019 §4).
+   * but excluded from run status (ADR 0019 §4). Triage does not read this: it
+   * applies the same test to `validation`, queues the finding with a mark, and
+   * leaves out only a `not_reproduced` one (ADR 0030).
    *
    * Derived state, not envelope input: the pipeline writes it on every finding
    * it classifies and clears any value that arrived with one, so an agent

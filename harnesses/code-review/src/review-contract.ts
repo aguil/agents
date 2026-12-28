@@ -7,9 +7,10 @@ export const CODE_REVIEW_RUN_METADATA_KEYS = {
   timedOutRoles: "timed_out_roles",
   failedRoles: "failed_roles",
   /**
-   * How many published findings were excluded from status and triage — either
-   * not `validation.status: verified`, or carrying no `validation.evidence`
-   * (ADR 0019 §4).
+   * How many published findings were excluded from run status — either not
+   * `validation.status: verified`, or carrying no `validation.evidence`
+   * (ADR 0019 §4). Triage queues them, marked, unless `not_reproduced`
+   * (ADR 0030).
    */
   unsubstantiatedFindings: "unsubstantiated_findings",
   /**
@@ -55,11 +56,13 @@ export interface CodeReviewRunMetadata {
   readonly timedOutRoles: readonly string[];
   readonly failedRoles: readonly string[];
   /**
-   * Findings published but excluded from run status and triage (ADR 0019 §4),
-   * because `validation.status` is not `verified` or `validation.evidence` is
-   * absent or empty. Both limbs count: a `not_reproduced` finding is uncounted
-   * even when it cites the command that failed to reproduce it. Absent from
-   * older runs, which is why it parses to 0 rather than being required.
+   * Findings published but excluded from run status (ADR 0019 §4), because
+   * `validation.status` is not `verified` or `validation.evidence` is absent or
+   * empty. Both limbs count: a `not_reproduced` finding is uncounted even when
+   * it cites the command that failed to reproduce it. This is not the number
+   * triage leaves out: triage omits only `not_reproduced` findings and queues
+   * the rest with a mark (ADR 0030). Absent from older runs, which is why it
+   * parses to 0 rather than being required.
    */
   readonly unsubstantiatedFindings: number;
   /** Undefined when the run's harness declared no conformance role. */

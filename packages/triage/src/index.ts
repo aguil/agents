@@ -25,6 +25,7 @@ export type {
   TriageEnvelopeV1,
   TriageItemAnchor,
   TriageItemV1,
+  TriageOmittedFindingV1,
 } from "./types";
 export { TRIAGE_ENVELOPE_SCHEMA_ID } from "./types";
 export type { TriageSerializationFormat } from "./write-outputs";

@@ -137,4 +137,58 @@ describe("buildEnvelopeFromPrFeedbackResult", () => {
       computeOutputSlug("pr-feedback", feedbackPath),
     );
   });
+
+  test("a pr-feedback envelope has no omitted list", async () => {
+    const base = await mkdtemp(join(tmpdir(), "agents-pr-feedback-omitted-"));
+    const feedbackPath = join(base, "feedback.json");
+    await writeFile(
+      feedbackPath,
+      JSON.stringify({
+        schemaId: PR_FEEDBACK_SCHEMA_ID,
+        schemaVersion: 1,
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        repository: "o/r",
+        pullNumber: 3,
+        items: [
+          {
+            id: "thread-T1",
+            kind: "pr_review_thread",
+            severity: "warning",
+            title: "nit",
+            detail: "please fix",
+            anchors: [{ path: "src/a.ts", line: 1 }],
+            source: {
+              producer: "pr-feedback",
+              threadId: "T1",
+              authorLogin: "rev",
+            },
+          },
+        ],
+      }),
+      "utf8",
+    );
+
+    const envelope = await buildEnvelopeFromPrFeedbackResult({
+      workspacePath: base,
+      resultAbsolutePath: feedbackPath,
+    });
+    // Every key, so that an addition to the shared envelope type which leaks
+    // into this producer fails here.
+    expect(Object.keys(envelope).sort()).toEqual([
+      "generatedAt",
+      "items",
+      "outputSlug",
+      "schemaId",
+      "schemaVersion",
+      "upstream",
+      "workspacePath",
+    ]);
+    expect(envelope.items[0]?.source).toStrictEqual({
+      producer: "pr-feedback",
+      threadId: "T1",
+      authorLogin: "rev",
+      repository: "o/r",
+      pullNumber: "3",
+    });
+  });
 });

@@ -29,6 +29,24 @@ artifact. `.agents-triage/` is gitignored — queue files are local artifacts.
 See [spec/triage-schema.md](../../harnesses/code-review/spec/triage-schema.md)
 for the `TriageItemV1` / `TriageEnvelopeV1` schema reference.
 
+## Which code-review findings are queued
+
+Every finding in `result.json` becomes an entry in `items`, except one whose
+`validation.status` is `not_reproduced`. The reviewer ran a check for that one
+and the problem did not appear, so it goes in `omitted` with its `id`, `title`,
+`severity` and `reason`. Together, `items` and `omitted` account for every
+finding (ADR 0030).
+
+An item whose `source.unsubstantiated` is `"true"` is one the reviewer did not
+prove. Either its status is not `verified`, most often `not_run` because the
+reviewer could not run a check, or it is `verified` and cites no evidence. It
+may still be a real defect. Reproduce it, fix it, or record why neither is
+needed; do not drop it because it is marked.
+
+These findings do not count toward the review's own status, so a run can report
+`passed` and still leave marked items in the queue. By default `agentsd` does
+not post a review while the queue has items, and a marked item counts.
+
 ## Synopsis
 
 ```

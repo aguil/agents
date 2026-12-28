@@ -45,6 +45,7 @@ beforeEach(async () => {
       "kind: harness",
       "harness: { id: code-review }",
       "roles: { quality: { description: Quality } }",
+      'filtering: { findings: ["builtin:actionable"] }',
       "reporting:",
       "  template: builtin:code-review-markdown",
     ].join("\n"),
@@ -132,6 +133,17 @@ async function runWorker(input: {
   };
 }
 
+/** Critical, so only being unproven keeps it from failing the run (ADR 0030). */
+const notRun: Finding = {
+  ...warning,
+  severity: "critical",
+  validation: {
+    status: "not_run",
+    details: "The command was refused.",
+    evidence: [{ kind: "source", file: "src/app.ts" }],
+  },
+};
+
 /** Puts the run's `result.json` where triage refuses to read it. */
 async function makeTriageCountFail(): Promise<void> {
   const elsewhere = join(dir, "elsewhere");
@@ -181,3 +193,44 @@ for (const [name, frontMatter] of [
     expect(run.status).toBe("succeeded");
   });
 }
+
+test("agentsd holds back a review whose only finding is not_run", async () => {
+  const run = await runWorker({ findings: [notRun] });
+  expect(run.decision?.triage_item_count).toBe(1);
+  // Not `status_failed`: the run passed, so only the queue holds it back.
+  expect(run.decision?.publish_skipped_reason).toBe("triage_items_nonzero");
+  expect(run.posted).toBe(false);
+});
+
+test("agentsd posts a review whose only finding is not_reproduced", async () => {
+  const run = await runWorker({
+    findings: [
+      {
+        ...notRun,
+        validation: {
+          status: "not_reproduced",
+          details: "The test passed.",
+          evidence: [{ kind: "command", command: "bun test", exitCode: 0 }],
+        },
+      },
+    ],
+  });
+  expect(run.triageFailed).toBe(false);
+  expect(run.decision?.findings_count).toBe(1);
+  expect(run.decision?.triage_item_count).toBe(0);
+  expect(run.posted).toBe(true);
+  expect(run.status).toBe("succeeded");
+});
+
+test("agentsd posts a not_run finding's review when the workflow allows findings", async () => {
+  for (const frontMatter of [
+    "    require_empty_triage: false\n",
+    "policy:\n  code_review:\n    publish_with_findings: true\n",
+  ]) {
+    await rm(ghLog, { force: true });
+    const run = await runWorker({ findings: [notRun], frontMatter });
+    expect(run.decision?.triage_item_count).toBe(1);
+    expect(run.posted).toBe(true);
+    expect(run.status).toBe("succeeded");
+  }
+});

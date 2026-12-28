@@ -38,12 +38,13 @@ Publish defaults are **`off`**. When enabled:
 
 - **`pending`** (code review): posts an unsubmitted GitHub review in-process.
   Never submits it. Requires empty triage, passing status, non-stale PR head, a
-  real adapter, and `AGENTSD_PUBLISH != disabled`. A result from the placeholder
-  `fake` adapter, which agentsd uses when the WORKFLOW names none, is never
-  posted: the decision is skipped as `placeholder_adapter`, with no override. If
-  the triage queue cannot be counted, the review is held back and the decision
-  is skipped as `triage_count_failed`, unless the workflow allows posting with
-  findings.
+  real adapter, and `AGENTSD_PUBLISH != disabled`. A finding the reviewer could
+  not test keeps triage from being empty; a `not_reproduced` one does not. A
+  result from the placeholder `fake` adapter, which agentsd uses when the
+  WORKFLOW names none, is never posted: the decision is skipped as
+  `placeholder_adapter`, with no override. If the triage queue cannot be
+  counted, the review is held back and the decision is skipped as
+  `triage_count_failed`, unless the workflow allows posting with findings.
 - **`submit`** (PR feedback): requires an operator-authored `responses.json`.
   Only runs after `collect → triage → fix` and re-triage confirm readiness.
 
