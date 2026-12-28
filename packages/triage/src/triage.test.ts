@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Finding } from "@aguil/agents-core";
@@ -11,7 +18,10 @@ import {
   discoverLatestCodeReviewResultPath,
   discoverLatestRunsCodeReviewResultPath,
 } from "./discover-code-review-result";
-import { canonicalKeyForCodeReviewArtifact } from "./ingest-code-review";
+import {
+  buildEnvelopeFromCodeReviewResult,
+  canonicalKeyForCodeReviewArtifact,
+} from "./ingest-code-review";
 import { computeOutputSlug, fingerprint12 } from "./output-slug";
 import { assertOutputDirectoryWillResolveInsideWorkspace } from "./safe-path";
 import { sortReviewFindings } from "./sort-items";
@@ -330,4 +340,209 @@ test("sortReviewFindings orders by severity then fingerprint then id", () => {
     "a",
     "b",
   ]);
+});
+
+const substantiatedFinding: Finding = {
+  id: "substantiated",
+  severity: "warning",
+  title: "Evidenced issue",
+  description: "Detail line.",
+  evidence: "Evidence line.",
+  sourceRole: "quality",
+  file: "src/app.ts",
+  line: 12,
+  validation: {
+    status: "verified",
+    details: "Reproduced.",
+    evidence: [{ kind: "command", command: "bun test" }],
+  },
+};
+
+const notRunFinding: Finding = {
+  ...substantiatedFinding,
+  id: "not-run",
+  severity: "critical",
+  title: "Untested issue",
+  validation: {
+    status: "not_run",
+    details: "The command was refused.",
+    evidence: [{ kind: "source", file: "src/app.ts", line: 12 }],
+  },
+};
+
+const verifiedWithoutEvidence: Finding = {
+  ...substantiatedFinding,
+  id: "no-evidence",
+  title: "Uncited issue",
+  validation: { status: "verified", details: "Looked at it." },
+};
+
+const notReproducedFinding: Finding = {
+  ...substantiatedFinding,
+  id: "not-reproduced",
+  severity: "critical",
+  title: "Issue that did not appear",
+  validation: {
+    status: "not_reproduced",
+    details: "The test passed.",
+    evidence: [{ kind: "command", command: "bun test", exitCode: 0 }],
+  },
+};
+
+async function envelopeFor(findings: readonly Finding[]) {
+  const workspace = await mkdtemp(join(tmpdir(), "agents-triage-envelope-"));
+  try {
+    const resultPath = join(workspace, "result.json");
+    await writeFile(
+      resultPath,
+      JSON.stringify({ runId: "stored-run", findings }),
+      "utf8",
+    );
+    return await buildEnvelopeFromCodeReviewResult({
+      workspacePath: workspace,
+      resultAbsolutePath: resultPath,
+    });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+/** Each finding as a recording without the marker, and as one with it. */
+function withAndWithoutMarker(finding: Finding): readonly Finding[] {
+  return [finding, { ...finding, unsubstantiated: true }];
+}
+
+test("a not_run finding reaches triage items, marked", async () => {
+  for (const finding of withAndWithoutMarker(notRunFinding)) {
+    const envelope = await envelopeFor([finding]);
+    expect(envelope.items.map((item) => item.id)).toEqual(["not-run"]);
+    expect(envelope.items[0]?.source).toEqual({
+      producer: "code-review",
+      sourceRole: "quality",
+      validationStatus: "not_run",
+      unsubstantiated: "true",
+    });
+    expect(envelope.omitted).toEqual([]);
+  }
+});
+
+test("a verified finding with no evidence reaches triage items, marked", async () => {
+  const emptyList: Finding = {
+    ...verifiedWithoutEvidence,
+    validation: { ...verifiedWithoutEvidence.validation, evidence: [] },
+  };
+  for (const finding of [
+    ...withAndWithoutMarker(verifiedWithoutEvidence),
+    ...withAndWithoutMarker(emptyList),
+  ]) {
+    const envelope = await envelopeFor([finding]);
+    expect(envelope.items.map((item) => item.id)).toEqual(["no-evidence"]);
+    expect(envelope.items[0]?.source.validationStatus).toBe("verified");
+    expect(envelope.items[0]?.source.unsubstantiated).toBe("true");
+    expect(envelope.omitted).toEqual([]);
+  }
+});
+
+test("a finding is marked by its validation when result.json has no marker", async () => {
+  // A result recorded before ADR 0019 has no marker on any finding. The third
+  // finding is the reverse: a marker its own validation contradicts.
+  const envelope = await envelopeFor([
+    notRunFinding,
+    verifiedWithoutEvidence,
+    { ...substantiatedFinding, unsubstantiated: true },
+  ]);
+  const marks = Object.fromEntries(
+    envelope.items.map((item) => [
+      item.id,
+      item.source.unsubstantiated ?? "no mark",
+    ]),
+  );
+  expect(marks).toEqual({
+    "not-run": "true",
+    "no-evidence": "true",
+    substantiated: "no mark",
+  });
+});
+
+test("a substantiated finding's item is unchanged", async () => {
+  const envelope = await envelopeFor([substantiatedFinding]);
+  // Spelled out in full, so that a key added to every item fails here.
+  expect(envelope.items).toStrictEqual([
+    {
+      id: "substantiated",
+      kind: "code_review_finding",
+      severity: "warning",
+      title: "Evidenced issue",
+      detail: "Detail line.\n\nEvidence:\nEvidence line.",
+      anchors: [{ path: "src/app.ts", line: 12 }],
+      source: {
+        producer: "code-review",
+        sourceRole: "quality",
+        validationStatus: "verified",
+      },
+    },
+  ]);
+});
+
+test("items and omitted together account for every finding", async () => {
+  const everyKind = [
+    ...withAndWithoutMarker(substantiatedFinding),
+    ...withAndWithoutMarker(notRunFinding),
+    ...withAndWithoutMarker(verifiedWithoutEvidence),
+    ...withAndWithoutMarker(notReproducedFinding),
+  ].map((finding, index) => ({ ...finding, id: `${finding.id}-${index}` }));
+
+  for (const findings of [
+    [],
+    everyKind,
+    everyKind.filter((f) => f.validation.status === "not_reproduced"),
+    everyKind.filter((f) => f.validation.status !== "not_reproduced"),
+  ]) {
+    const envelope = await envelopeFor(findings);
+    const omitted = envelope.omitted;
+    if (omitted === undefined) {
+      throw new Error("a code-review envelope always lists what it omitted");
+    }
+    expect(envelope.items.length + omitted.length).toBe(findings.length);
+    expect(
+      [...envelope.items, ...omitted].map((entry) => entry.id).sort(),
+    ).toEqual(findings.map((finding) => finding.id).sort());
+  }
+});
+
+test("a not_reproduced finding is omitted, and no other is", async () => {
+  const uncited: Finding = {
+    ...notReproducedFinding,
+    id: "not-reproduced-uncited",
+    severity: "warning",
+    title: "Uncited issue that did not appear",
+    validation: { status: "not_reproduced", details: "It passed." },
+  };
+  const envelope = await envelopeFor([
+    uncited,
+    substantiatedFinding,
+    notRunFinding,
+    { ...notReproducedFinding, unsubstantiated: true },
+    verifiedWithoutEvidence,
+  ]);
+  expect(envelope.omitted).toStrictEqual([
+    {
+      id: "not-reproduced",
+      title: "Issue that did not appear",
+      severity: "critical",
+      reason: "not_reproduced",
+    },
+    {
+      id: "not-reproduced-uncited",
+      title: "Uncited issue that did not appear",
+      severity: "warning",
+      reason: "not_reproduced",
+    },
+  ]);
+  expect(envelope.items.map((item) => item.id).sort()).toEqual([
+    "no-evidence",
+    "not-run",
+    "substantiated",
+  ]);
+  expect(envelope.schemaVersion).toBe(1);
 });

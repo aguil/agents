@@ -110,7 +110,8 @@ export interface ReportRenderer {
  * silently — which hid 43 verified findings across the recorded review
  * history, two of them critical security findings. Nothing removes a finding
  * from a published result now; an unsubstantiated one is reported and left
- * out of run status and triage ingest instead.
+ * out of run status instead. `agents triage` queues it with a mark, unless it
+ * is `not_reproduced` (ADR 0030).
  */
 export function markUnsubstantiatedFindings(
   findings: readonly Finding[],
@@ -125,8 +126,8 @@ export function markUnsubstantiatedFindings(
     // Clear rather than pass through. The marker is derived state, and an
     // input that already carries it — from an adapter emitting finding events
     // directly, say — would otherwise take an evidenced finding out of run
-    // status and the triage queue. Writing it here means classified output
-    // never depends on what the input claimed.
+    // status and out of a posted review. Writing it here means classified
+    // output never depends on what the input claimed.
     const { unsubstantiated: _supplied, ...rest } = finding;
     return rest;
   });
@@ -423,8 +424,9 @@ function renderUnsubstantiatedSection(
     `## Reported but not counted (${findings.length})`,
     "",
     "Each of these is either not `validation.status: verified` or carries no",
-    "`validation.evidence`, so it is excluded from run status and from the",
-    "triage queue. They are listed here rather than discarded; judge them",
+    "`validation.evidence`, so it is excluded from run status. `agents triage`",
+    "still queues it, marked as unsubstantiated, unless it is",
+    "`not_reproduced`. They are listed here rather than discarded; judge them",
     "yourself.",
     "",
     ...findings.flatMap((finding) => [

@@ -64,7 +64,7 @@ import {
   statusForFindings,
 } from "@aguil/agents-reporting";
 import { serializeEvent } from "@aguil/agents-telemetry";
-import { isToonEncodeAvailable } from "@aguil/agents-triage";
+import { isToonEncodeAvailable, loadToonEncode } from "@aguil/agents-triage";
 import {
   extractConfigDocument,
   mergeFlatConfigLayers,
@@ -1772,7 +1772,7 @@ test("an agent cannot mark its own finding unsubstantiated", () => {
 
   expect(events[0]?.type).toBe("finding");
   // Honoring the field would let a role take its own evidenced finding out of
-  // run status and the triage queue by adding one key.
+  // run status and out of a posted review by adding one key.
   expect(
     (events[0]?.data as Record<string, unknown> | undefined)?.unsubstantiated,
   ).toBeUndefined();
@@ -4608,25 +4608,29 @@ test("runTriageCli accepts legacy leading ingest token", async () => {
   }
 });
 
-test("triage ingest skips unsubstantiated findings", async () => {
-  const workspace = await mkdtemp(join(tmpdir(), "agents-triage-unsub-"));
+test("agents triage writes a not_run finding to both formats", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "agents-triage-not-run-"));
   try {
     const resultRel = "result.json";
-    const base = {
-      severity: "warning",
-      title: "Example",
-      description: "Detail line.",
-      evidence: "Evidence line.",
-      sourceRole: "quality",
-      validation: { status: "verified", details: "ok" },
-    };
     await writeFile(
       resolve(workspace, resultRel),
       JSON.stringify({
         runId: "stored-run",
         findings: [
-          { ...base, id: "finding-counted" },
-          { ...base, id: "finding-uncounted", unsubstantiated: true },
+          {
+            id: "finding-not-run",
+            severity: "critical",
+            title: "Untested issue",
+            description: "Detail line.",
+            evidence: "Evidence line.",
+            sourceRole: "quality",
+            validation: {
+              status: "not_run",
+              details: "The command was refused.",
+              evidence: [{ kind: "source", file: "src/app.ts" }],
+            },
+            unsubstantiated: true,
+          },
         ],
       }),
       "utf8",
@@ -4641,25 +4645,37 @@ test("triage ingest skips unsubstantiated findings", async () => {
         workspace,
         "--result",
         resultRel,
+        "--output",
+        "queue",
+        "--format",
+        "both",
       ]),
     ).toBe(0);
 
-    const triageRoot = join(workspace, ".agents-triage");
-    const slug = (await readdir(triageRoot)).find((name) =>
-      name.startsWith("code-review-"),
+    const jsonRaw = await readFile(
+      join(workspace, "queue", "triage-queue.json"),
+      "utf8",
     );
-    if (slug === undefined) {
-      throw new Error("expected a code-review slug directory");
-    }
-    const envelope = JSON.parse(
-      await readFile(join(triageRoot, slug, "triage-queue.json"), "utf8"),
-    ) as { items?: readonly { readonly id?: string }[] };
+    const envelope = JSON.parse(jsonRaw) as Record<string, unknown> & {
+      readonly items: readonly {
+        readonly id: string;
+        readonly source: Readonly<Record<string, string>>;
+      }[];
+    };
+    expect(envelope.items.map((item) => item.id)).toEqual(["finding-not-run"]);
+    expect(envelope.items[0]?.source.validationStatus).toBe("not_run");
+    expect(envelope.items[0]?.source.unsubstantiated).toBe("true");
+    expect(envelope.omitted).toEqual([]);
 
-    // The documented acceptance bar is an empty queue, so anything the gate
-    // does not count must stay out of it (ADR 0019 §4).
-    expect((envelope.items ?? []).map((item) => item.id)).toEqual([
-      "finding-counted",
-    ]);
+    const toonRaw = await readFile(
+      join(workspace, "queue", "triage-queue.toon"),
+      "utf8",
+    );
+    expect(toonRaw).toContain("finding-not-run");
+    expect(toonRaw).toContain('unsubstantiated: "true"');
+    // Both files hold the same envelope, so neither can drop the finding alone.
+    const encode = await loadToonEncode();
+    expect(toonRaw).toBe(`${encode(envelope)}\n`);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

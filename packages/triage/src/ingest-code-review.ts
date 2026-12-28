@@ -2,12 +2,18 @@ import { realpath } from "node:fs/promises";
 import { join, normalize, relative, resolve, sep } from "node:path";
 import type { Finding, HarnessRunResult } from "@aguil/agents-core";
 import { nowIso } from "@aguil/agents-core";
+import { isSubstantiatedFinding } from "@aguil/agents-reporting";
 import { discoverLatestCodeReviewResultPath } from "./discover-code-review-result";
 import { readUtf8FileNoFollow } from "./no-follow-io";
 import { computeOutputSlug } from "./output-slug";
 import { assertResolvedPathInsideWorkspace } from "./safe-path";
 import { sortReviewFindings } from "./sort-items";
-import type { TriageEnvelopeV1, TriageItemAnchor, TriageItemV1 } from "./types";
+import type {
+  TriageEnvelopeV1,
+  TriageItemAnchor,
+  TriageItemV1,
+  TriageOmittedFindingV1,
+} from "./types";
 import { TRIAGE_ENVELOPE_SCHEMA_ID } from "./types";
 
 const CODE_REVIEW_FROM = "code-review";
@@ -43,7 +49,24 @@ function findingToItem(finding: Finding): TriageItemV1 {
       producer: CODE_REVIEW_FROM,
       sourceRole: finding.sourceRole,
       validationStatus: finding.validation.status,
+      // Read from the validation, not from `finding.unsubstantiated`: a result
+      // recorded before ADR 0019 has no such marker (ADR 0030 §2).
+      ...(isSubstantiatedFinding(finding) ? {} : { unsubstantiated: "true" }),
     },
+  };
+}
+
+/** The reviewer ran a check and the problem did not appear (ADR 0030 §1). */
+function isNotReproduced(finding: Finding): boolean {
+  return finding.validation.status === "not_reproduced";
+}
+
+function findingToOmitted(finding: Finding): TriageOmittedFindingV1 {
+  return {
+    id: finding.id,
+    title: finding.title,
+    severity: finding.severity,
+    reason: "not_reproduced",
   };
 }
 
@@ -126,11 +149,9 @@ export async function buildEnvelopeFromCodeReviewResult(options: {
     throw new Error(`Invalid result envelope at ${reResolved}.`);
   }
   const doc = parsed as StoredHarnessResult;
-  // Unsubstantiated findings are published for visibility but stay out of the
-  // queue (ADR 0019 §4), so an empty queue keeps meaning what it meant.
-  const sorted = sortReviewFindings(
-    doc.findings.filter((finding) => finding.unsubstantiated !== true),
-  );
+  // Every finding goes to `items` or to `omitted`, never to neither: a finding
+  // dropped without a word made a review that found a bug look clean (#297).
+  const sorted = sortReviewFindings(doc.findings);
   const canonicalKey = normalize(reResolved);
   const outputSlug = computeOutputSlug(CODE_REVIEW_FROM, canonicalKey);
 
@@ -139,7 +160,10 @@ export async function buildEnvelopeFromCodeReviewResult(options: {
       ? (doc.metadata as Record<string, string>)
       : undefined;
 
-  const items = sorted.map(findingToItem);
+  const items = sorted
+    .filter((finding) => !isNotReproduced(finding))
+    .map(findingToItem);
+  const omitted = sorted.filter(isNotReproduced).map(findingToOmitted);
 
   const envelope: TriageEnvelopeV1 = {
     schemaId: TRIAGE_ENVELOPE_SCHEMA_ID,
@@ -154,6 +178,7 @@ export async function buildEnvelopeFromCodeReviewResult(options: {
       ...(metadata === undefined ? {} : { metadataSubset: metadata }),
     },
     items,
+    omitted,
   };
 
   return envelope;

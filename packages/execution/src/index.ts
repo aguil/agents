@@ -87,8 +87,9 @@ function coerceFindingShape(raw: Record<string, unknown>): Partial<Finding> {
 
   // Derived pipeline state, never envelope input. Left alone, an agent could
   // set it on an evidenced finding and take that finding out of run status and
-  // the triage queue — a self-service version of the silent suppression ADR
-  // 0019 exists to end. The classifier is the only writer.
+  // out of a posted review — a self-service version of the silent suppression
+  // ADR 0019 exists to end. Triage reads the validation instead (ADR 0030 §2).
+  // The classifier is the only writer.
   delete o.unsubstantiated;
 
   if (o.file === null || o.file === undefined) {
@@ -1311,7 +1312,7 @@ export function buildOpenCodeCommand(
  * alone gives a model no reason to spend tokens on the field.
  */
 const FINDING_EVIDENCE_GUIDANCE = [
-  "- `validation.evidence`: a list of what you actually did to check this, one entry per act. A finding with an empty or absent list is still reported, but is excluded from the run's status and from the triage queue — so a real issue with nothing here gets ignored. Each entry is one of:",
+  "- `validation.evidence`: a list of what you actually did to check this, one entry per act. A finding with an empty or absent list is still reported, but is excluded from the run's status, and can reach the triage queue only marked as unsubstantiated — so a real issue with nothing here reads as an unproven one. Each entry is one of:",
   '  - `{"kind": "command", "command": "<the command you ran>", "exitCode": <integer>}` — `exitCode` optional',
   '  - `{"kind": "source", "file": "<path you read>", "line": <positive integer>}` — `line` optional',
   '  - `{"kind": "artifact", "path": "<context bundle entry you used>"}`',
