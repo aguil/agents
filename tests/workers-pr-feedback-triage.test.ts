@@ -301,3 +301,9 @@ test("threads past max_turns get their turn on the next pass", async () => {
   const third = await runWorker({ adapter: "claude", maxTurns: 1 });
   expect(third.fixRuns).toEqual(["thread-T1", "thread-T2"]);
 });
+
+test("a pass with the fake adapter does not use up a thread's fix run", async () => {
+  await runWorker({ adapter: "fake" });
+  const run = await runWorker({ adapter: "claude" });
+  expect(run.fixRuns).toEqual(["thread-T1"]);
+});

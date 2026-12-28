@@ -154,6 +154,10 @@ export async function runPrFeedbackFixes(input: {
     result: PrFeedbackItemCommitRecord,
   ): Promise<void> => {
     itemCommits[triageItem.id] = result;
+    // `fake` runs no agent, so the thread is still waiting for its first run.
+    if (impl.adapter === "fake") {
+      return;
+    }
     attempts[triageItem.id] = {
       threadHash: reviewThreadHash(triageItem),
       result,
