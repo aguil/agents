@@ -315,7 +315,9 @@ test("threads past max_turns get their turn on the next pass", async () => {
 });
 
 test("a pass with the fake adapter does not use up a thread's fix run", async () => {
-  await runWorker({ adapter: "fake" });
+  const fake = await runWorker({ adapter: "fake" });
+  // It runs no agent, so it reports no attempt and does not collect again.
+  expect(fake.collected?.fix_attempted).toBe(0);
   const run = await runWorker({ adapter: "claude" });
   expect(run.fixRuns).toEqual(["thread-T1"]);
 });

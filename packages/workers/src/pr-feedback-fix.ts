@@ -102,8 +102,15 @@ export async function runPrFeedbackFixes(input: {
   readonly commitVerified: number;
   readonly itemCommits: Readonly<Record<string, PrFeedbackItemCommitRecord>>;
 }> {
+  const impl = input.definition.implementation;
   const envelope = await readTriageQueueFile(input.triageDir);
-  if (envelope === null || envelope.items.length === 0) {
+  // `fake` runs no agent, so there is nothing to do, and each thread is still
+  // waiting for its first run.
+  if (
+    impl.adapter === "fake" ||
+    envelope === null ||
+    envelope.items.length === 0
+  ) {
     return {
       attempted: 0,
       succeeded: 0,
@@ -138,7 +145,6 @@ export async function runPrFeedbackFixes(input: {
     };
   }
 
-  const impl = input.definition.implementation;
   const adapter = createSubprocessAdapter(impl);
   const timeoutMs = impl.turnTimeoutMs ?? 3_600_000;
   const maxItems = Math.max(1, input.definition.maxTurns);
@@ -183,10 +189,6 @@ export async function runPrFeedbackFixes(input: {
     result: PrFeedbackItemCommitRecord,
   ): Promise<void> => {
     itemCommits[triageItem.id] = result;
-    // `fake` runs no agent, so the thread is still waiting for its first run.
-    if (impl.adapter === "fake") {
-      return;
-    }
     attempts[triageItem.id] = {
       threadHash: reviewThreadHash(trusted),
       result,
