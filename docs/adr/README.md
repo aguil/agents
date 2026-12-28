@@ -187,3 +187,10 @@ so it is upheld in review.
   in `error`; without `--strict` it stays "no result" and status is unchanged.
   Partially supersedes ADR 0025's consequence that unreported rows do not move
   run status.
+- [0030-triage-keeps-unsubstantiated-findings.md](0030-triage-keeps-unsubstantiated-findings.md)
+  — ADR 0030: `agents triage` puts every code-review finding in `items` except a
+  `not_reproduced` one, marks an unsubstantiated item, and lists what it left
+  out in `omitted`; the envelope's `schemaVersion` and `spec_version` do not
+  change; `agentsd` holds back a review with an untested finding; run status
+  still ignores unsubstantiated findings, so a run with nothing else reports
+  `passed`. Partially supersedes ADR 0019 §4, for triage only.
