@@ -89,8 +89,11 @@ export async function runPrFeedbackWorker(input: {
   let triageItemCount = document.items.length;
   let triageDir: string | undefined;
   try {
+    // `feedback.json` is under the item workspace, which `workspace.root`
+    // usually puts outside the host checkout, and triage only reads and writes
+    // inside the root it is given.
     const triage = await writePrFeedbackTriageQueue({
-      workspacePath: input.hostWorkspacePath,
+      workspacePath: input.workspacePath,
       feedbackPath,
       outputDir,
     });
@@ -124,6 +127,7 @@ export async function runPrFeedbackWorker(input: {
     fixStats = await runPrFeedbackFixes({
       item: input.item,
       triageDir,
+      feedbackItems: document.items,
       hostWorkspacePath: input.hostWorkspacePath,
       scratchpadRoot: join(input.workspacePath, ".agents-pr-feedback-fixes"),
       definition: input.definition,
@@ -138,7 +142,7 @@ export async function runPrFeedbackWorker(input: {
         });
         document = refreshed.document;
         const retriage = await writePrFeedbackTriageQueue({
-          workspacePath: input.hostWorkspacePath,
+          workspacePath: input.workspacePath,
           feedbackPath,
           outputDir,
         });
@@ -171,7 +175,10 @@ export async function runPrFeedbackWorker(input: {
   const disposition = resolvePrFeedbackDisposition({
     triageItemCount,
     feedbackItemCount: document.items.length,
-    fixFailed: fixStats.failed,
+    // Not `fixStats.failed`, which leaves out threads skipped this time.
+    fixFailed: Object.values(fixStats.itemCommits).filter(
+      (result) => !result.verified,
+    ).length,
     publishSkipReason: submitResult.decision.skipReason,
   });
   const triagePath =

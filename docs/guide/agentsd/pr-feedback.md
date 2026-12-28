@@ -22,6 +22,17 @@ approval before running fix workers on them.
    Multi-round drain re-dispatches while triage items or unresolved threads
    remain; the work item closes when both are empty or submit completes.
 
+   The fix step runs the agent once per review thread, up to `agent.max_turns`
+   threads in a pass. It runs again for a thread only when someone adds or edits
+   a comment there, even if the first run failed or made no commit. To retry
+   everything on a PR, delete its file under
+   `.agentsd/pr-feedback-fix-attempts/`.
+
+   Only comments by the repository's owners, members and collaborators reach the
+   agent or start a run. A thread without one stays open for you to handle. To
+   have the agent act on an outsider's comment, reply on the thread and say what
+   to change; the agent sees your reply, not theirs.
+
 ## Unattended mode (`profile: unattended`)
 
 Requires an explicit `policy.pr_feedback.allow` list. Use

@@ -13,12 +13,24 @@ export interface PrFeedbackItemAnchor {
   readonly line?: number;
 }
 
+export interface PrFeedbackTrustedText {
+  readonly title: string;
+  readonly detail: string;
+}
+
 export interface PrFeedbackItemV1 {
   readonly id: string;
   readonly kind: "pr_review_thread";
   readonly severity: FindingSeverity;
   readonly title: string;
   readonly detail: string;
+  /**
+   * `title` and `detail` built only from comments by the repository's owners,
+   * members and collaborators. Absent when none of them commented. Anyone can
+   * comment on a public pull request, so an agent that acts on a thread must
+   * use this and not the full text.
+   */
+  readonly trusted?: PrFeedbackTrustedText;
   readonly anchors: readonly PrFeedbackItemAnchor[];
   readonly source: Readonly<{
     readonly producer: "pr-feedback";

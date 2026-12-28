@@ -192,3 +192,35 @@ describe("buildEnvelopeFromPrFeedbackResult", () => {
     });
   });
 });
+
+test("parsePrFeedbackV1 keeps the trusted text and rejects a malformed one", () => {
+  const document = (trusted: unknown) => ({
+    schemaId: PR_FEEDBACK_SCHEMA_ID,
+    schemaVersion: 1,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    repository: "org/repo",
+    pullNumber: 7,
+    items: [
+      {
+        id: "thread-T1",
+        kind: "pr_review_thread",
+        severity: "warning",
+        title: "Full title",
+        detail: "Full detail",
+        trusted,
+        anchors: [],
+        source: { producer: "pr-feedback", threadId: "T1", authorLogin: "a" },
+      },
+    ],
+  });
+  const trusted = { title: "Title", detail: "Detail" };
+  expect(parsePrFeedbackV1(document(trusted)).items[0]?.trusted).toEqual(
+    trusted,
+  );
+  expect(parsePrFeedbackV1(document(undefined)).items[0]).not.toHaveProperty(
+    "trusted",
+  );
+  expect(() => parsePrFeedbackV1(document({ title: "Title" }))).toThrow(
+    "trusted",
+  );
+});
