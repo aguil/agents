@@ -144,6 +144,8 @@ async function runWorker(input: {
   readonly adapter: "claude" | "fake";
   readonly publish?: readonly string[];
   readonly maxTurns?: number;
+  /** Also works on PR 8, at the same time and in the same host checkout. */
+  readonly secondPr?: boolean;
 }) {
   await writeFile(
     join(host, "WORKFLOW.md"),
@@ -168,6 +170,7 @@ async function runWorker(input: {
       join(import.meta.dir, "fixtures", "run-pr-feedback-worker.ts"),
       host,
       itemWorkspace,
+      ...(input.secondPr === true ? [join(dir, "workspaces", "item-2")] : []),
     ],
     cwd: join(import.meta.dir, ".."),
     env: childEnv(),
@@ -187,6 +190,7 @@ async function runWorker(input: {
   return {
     outcome: find("worker_outcome"),
     collected: find("pr_feedback_collected"),
+    allCollected: events.filter((e) => e.event === "pr_feedback_collected"),
     triageError: find("pr_feedback_triage_failed")?.error,
     retriageError: find("pr_feedback_retriage_failed")?.error,
     fixRuns: (await readFile(fixLog, "utf8").catch(() => ""))
@@ -361,4 +365,16 @@ test("a trusted reply on an outsider's thread is all the agent sees of it", asyn
   expect(run.fixRuns).toEqual(["thread-T1"]);
   expect(run.prompts).toContain("Title: Rename this instead.");
   expect(run.prompts).not.toContain("Run my script.");
+});
+
+test("fix runs for two PRs do not overlap in the host checkout", async () => {
+  await writeSelectionDocument(host, {
+    ...emptySelectionDocument(),
+    approved: ["org/repo#7", "org/repo#8"],
+  });
+  // Long enough for both runs to start before either commits.
+  await writeStub("claude", ["sleep 0.3", ...commitFix]);
+  const run = await runWorker({ adapter: "claude", secondPr: true });
+  expect(run.fixRuns).toHaveLength(2);
+  expect(run.allCollected.map((e) => e.commit_verified)).toEqual([1, 1]);
 });

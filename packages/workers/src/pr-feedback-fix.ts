@@ -77,6 +77,24 @@ function buildFixPrompt(input: {
     .join("\n");
 }
 
+/** The last fix run queued for each host checkout. */
+const checkoutTurns = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `work` once everything queued earlier for the same checkout is done. The
+ * work queue handles several PRs at once and they share the host checkout, so
+ * without this one PR's commit lands between another's run and its commit check.
+ */
+function inCheckoutTurn<T>(
+  hostWorkspacePath: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const previous = checkoutTurns.get(hostWorkspacePath) ?? Promise.resolve();
+  const turn = previous.then(work, work);
+  checkoutTurns.set(hostWorkspacePath, turn);
+  return turn;
+}
+
 /**
  * Runs the agent once for each review thread, and again only when the thread
  * gets a new or edited comment. A fix does not resolve its thread, so without
@@ -212,37 +230,52 @@ export async function runPrFeedbackFixes(input: {
       pullNumber,
       workItemId: input.item.id,
     });
-    const baseHeadSha = await resolveHeadSha(input.hostWorkspacePath);
+    const { runStatus, verification } = await inCheckoutTurn(
+      input.hostWorkspacePath,
+      async () => {
+        const baseHeadSha = await resolveHeadSha(input.hostWorkspacePath);
 
-    console.log(
-      JSON.stringify({
-        event: "pr_feedback_fix_started",
-        work_item_id: input.item.id,
-        triage_item_id: triageItem.id,
-        run_id: runId,
-        adapter: impl.adapter,
-      }),
+        console.log(
+          JSON.stringify({
+            event: "pr_feedback_fix_started",
+            work_item_id: input.item.id,
+            triage_item_id: triageItem.id,
+            run_id: runId,
+            adapter: impl.adapter,
+          }),
+        );
+
+        const { result } = await collectAgentRun(adapter, {
+          runId,
+          roleId: "pr_feedback_fix",
+          prompt,
+          workspacePath: input.hostWorkspacePath,
+          contextBundlePath: join(scratchpadPath, "context.json"),
+          scratchpadPath,
+          timeoutMs,
+          allowedCommands: [],
+          metadata: {
+            work_item_id: input.item.id,
+            triage_item_id: triageItem.id,
+            repository,
+            pull_number: String(pullNumber),
+          },
+        });
+        if (result.status === "failed" || result.status === "timed_out") {
+          return { runStatus: result.status, verification: undefined };
+        }
+        return {
+          runStatus: result.status,
+          verification: await verifyOneCommitForTriageItem({
+            workspacePath: input.hostWorkspacePath,
+            baseHeadSha,
+            triageItemId: triageItem.id,
+          }),
+        };
+      },
     );
 
-    const result = await collectAgentRun(adapter, {
-      runId,
-      roleId: "pr_feedback_fix",
-      prompt,
-      workspacePath: input.hostWorkspacePath,
-      contextBundlePath: join(scratchpadPath, "context.json"),
-      scratchpadPath,
-      timeoutMs,
-      allowedCommands: [],
-      metadata: {
-        work_item_id: input.item.id,
-        triage_item_id: triageItem.id,
-        repository,
-        pull_number: String(pullNumber),
-      },
-    });
-
-    const runStatus = result.result.status;
-    if (runStatus === "failed" || runStatus === "timed_out") {
+    if (verification === undefined) {
       failed += 1;
       await recordAttempt(triageItem, trusted, {
         sha: null,
@@ -262,11 +295,6 @@ export async function runPrFeedbackFixes(input: {
       continue;
     }
 
-    const verification = await verifyOneCommitForTriageItem({
-      workspacePath: input.hostWorkspacePath,
-      baseHeadSha,
-      triageItemId: triageItem.id,
-    });
     await recordAttempt(triageItem, trusted, {
       sha: verification.sha,
       verified: verification.verified,
