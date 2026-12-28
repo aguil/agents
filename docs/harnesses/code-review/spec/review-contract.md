@@ -61,11 +61,16 @@ Role lists are comma-separated strings, not JSON arrays. Use
 `parseMetadataRolesList` to parse them.
 
 `unsubstantiated_findings` is a decimal count of findings that reached
-`result.json` but were excluded from run status and from triage ingest (ADR 0019
-§4) — either because `validation.status` is not `verified`, or because
-`validation.evidence` is absent or empty. Both limbs count: a `not_reproduced`
-finding is uncounted even when it cites the command that failed to reproduce it.
-Runs recorded before the key existed parse as `0`.
+`result.json` but were excluded from run status (ADR 0019 §4) — either because
+`validation.status` is not `verified`, or because `validation.evidence` is
+absent or empty. Both limbs count: a `not_reproduced` finding is uncounted even
+when it cites the command that failed to reproduce it. Runs recorded before the
+key existed parse as `0`.
+
+It is not the number of findings that triage leaves out. `agents triage` queues
+these findings with a mark, and omits only the `not_reproduced` ones (ADR 0030).
+See
+[Which code-review findings are queued](../../../guide/triage.md#which-code-review-findings-are-queued).
 
 The four `conformance*` keys appear only when the run's harness declares the
 `conformance` role. `conformance_criteria` and `conformance_reported` are
