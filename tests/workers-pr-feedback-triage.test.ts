@@ -18,7 +18,7 @@ import {
 
 /**
  * Runs the real PR-feedback worker from collect to submit. A stub `gh` on PATH
- * serves one unresolved review thread, and a stub `claude` "fixes" it with a
+ * serves unresolved review threads, and a stub `claude` "fixes" one with a
  * commit, so no test reaches GitHub or a model.
  */
 
@@ -30,6 +30,13 @@ let stubBin: string;
 let fixLog: string;
 let replyLog: string;
 
+/** Logs which thread the prompt names, then commits a fix that cites it. */
+const commitFix = [
+  "id=$(printf %s \"$2\" | grep -o 'thread-T[0-9]' | head -n 1)",
+  'echo "$id" >> ../fix-runs.log',
+  "git commit -q --allow-empty -m 'fix: address review' -m \"$id\"",
+];
+
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "agentsd-prf-worker-"));
   host = join(dir, "host");
@@ -40,40 +47,20 @@ beforeEach(async () => {
   stubBin = join(dir, "bin");
   fixLog = join(dir, "fix-runs.log");
   replyLog = join(dir, "replies.log");
-  const threadResolved = join(dir, "thread-resolved");
   for (const path of [host, itemWorkspace, stubBin]) {
     await mkdir(path, { recursive: true });
   }
-  const threads = (nodes: readonly object[]) =>
-    JSON.stringify({
-      data: { repository: { pullRequest: { reviewThreads: { nodes } } } },
-    });
-  const comments = JSON.stringify({
-    data: {
-      nodes: [
-        {
-          id: "T1",
-          comments: {
-            nodes: [{ body: "Handle null.", author: { login: "reviewer" } }],
-          },
-        },
-      ],
-    },
-  });
+  await serveThreads({ T1: ["Handle null."] });
   await writeStub("gh", [
     'case "$*" in',
     "  *latestReviews*) echo '{}' ;;",
-    `  *reviewThreads*) if [ -e '${threadResolved}' ]; then echo '${threads([])}'; else echo '${threads([{ id: "T1", isResolved: false, path: "a.ts", line: 2 }])}'; fi ;;`,
+    `  *reviewThreads*) cat '${join(dir, "threads.json")}' ;;`,
     '  "api graphql --input "*)',
-    `    if grep -q addPullRequestReviewThreadReply "$4"; then cat "$4" >> '${replyLog}'; echo '{}'; else echo '${comments}'; fi ;;`,
+    `    if grep -q addPullRequestReviewThreadReply "$4"; then cat "$4" >> '${replyLog}'; echo '{}'; else cat '${join(dir, "comments.json")}'; fi ;;`,
     '  *) echo "unexpected gh call: $*" >&2; exit 1 ;;',
     "esac",
   ]);
-  await writeStub("claude", [
-    `pwd >> '${fixLog}'`,
-    "git commit -q --allow-empty -m 'fix: handle null' -m 'thread-T1'",
-    `touch '${threadResolved}'`,
-  ]);
+  await writeStub("claude", commitFix);
   for (const args of [
     ["init", "-q"],
     ["commit", "-q", "--allow-empty", "-m", "base"],
@@ -94,6 +81,33 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
+
+/** Sets the unresolved threads the stub `gh` returns, with their comments. */
+async function serveThreads(threads: Readonly<Record<string, string[]>>) {
+  const nodes = Object.keys(threads).map((id) => ({ id, path: "a.ts" }));
+  await writeFile(
+    join(dir, "threads.json"),
+    JSON.stringify({
+      data: { repository: { pullRequest: { reviewThreads: { nodes } } } },
+    }),
+  );
+  await writeFile(
+    join(dir, "comments.json"),
+    JSON.stringify({
+      data: {
+        nodes: Object.entries(threads).map(([id, bodies]) => ({
+          id,
+          comments: {
+            nodes: bodies.map((body) => ({
+              body,
+              author: { login: "reviewer" },
+            })),
+          },
+        })),
+      },
+    }),
+  );
+}
 
 async function writeStub(name: string, lines: readonly string[]) {
   const path = join(stubBin, name);
@@ -118,11 +132,14 @@ function childEnv() {
 async function runWorker(input: {
   readonly adapter: "claude" | "fake";
   readonly publish?: readonly string[];
+  readonly maxTurns?: number;
 }) {
   await writeFile(
     join(host, "WORKFLOW.md"),
     [
       "---",
+      "agent:",
+      `  max_turns: ${input.maxTurns ?? 20}`,
       "execution:",
       "  implementation:",
       `    adapter: ${input.adapter}`,
@@ -161,9 +178,24 @@ async function runWorker(input: {
     collected: find("pr_feedback_collected"),
     triageError: find("pr_feedback_triage_failed")?.error,
     retriageError: find("pr_feedback_retriage_failed")?.error,
-    fixRuns: await readFile(fixLog, "utf8").catch(() => ""),
+    fixRuns: (await readFile(fixLog, "utf8").catch(() => ""))
+      .split("\n")
+      .filter((line) => line.length > 0),
     replies: await readFile(replyLog, "utf8").catch(() => ""),
   };
+}
+
+async function reportedCommits(): Promise<unknown> {
+  const report = await readFile(
+    join(
+      host,
+      ".agentsd",
+      "pr-feedback-work-reports",
+      "org_repo_pull_7_feedback.json",
+    ),
+    "utf8",
+  );
+  return (JSON.parse(report) as { itemCommits: unknown }).itemCommits;
 }
 
 async function writeResponses(directory: string): Promise<void> {
@@ -181,9 +213,14 @@ async function writeResponses(directory: string): Promise<void> {
 }
 
 test("a workspace outside the host checkout is triaged, fixed and triaged again", async () => {
+  // Fixing the thread also resolves it, so the second collect finds none.
+  await writeStub("claude", [
+    ...commitFix,
+    `echo '{}' > '${join(dir, "threads.json")}'`,
+  ]);
   const run = await runWorker({ adapter: "claude" });
   expect(run.triageError).toBeUndefined();
-  expect(run.fixRuns.trim().split("\n")).toHaveLength(1);
+  expect(run.fixRuns).toEqual(["thread-T1"]);
   expect(run.collected?.fix_attempted).toBe(1);
   expect(run.collected?.commit_verified).toBe(1);
   // The fix resolved the thread, so only a second triage that works sees zero.
@@ -200,7 +237,7 @@ test("an unapproved PR is not fixed", async () => {
   const run = await runWorker({ adapter: "claude" });
   expect(run.outcome?.status).toBe("succeeded");
   expect(run.collected).toBeUndefined();
-  expect(run.fixRuns).toBe("");
+  expect(run.fixRuns).toEqual([]);
 });
 
 test("replies are submitted from a workspace outside the host checkout", async () => {
@@ -222,8 +259,45 @@ test("a failed triage holds the replies back and runs no fix", async () => {
   await symlink(elsewhere, feedbackDir);
   const run = await runWorker({ adapter: "claude", publish: ["mode: submit"] });
   expect(run.triageError).toContain("outside workspace");
-  expect(run.fixRuns).toBe("");
+  expect(run.fixRuns).toEqual([]);
   expect(run.collected?.triage_item_count).toBe(1);
   expect(run.collected?.publish_skipped_reason).toBe("triage_items_nonzero");
   expect(run.replies).toBe("");
+});
+
+test("a thread is fixed once, and again only after a new comment", async () => {
+  await runWorker({ adapter: "claude" });
+  const unchanged = await runWorker({ adapter: "claude" });
+  expect(unchanged.fixRuns).toEqual(["thread-T1"]);
+  expect(unchanged.collected?.fix_attempted).toBe(0);
+  // Still open, so the queue keeps watching it.
+  expect(unchanged.outcome?.closeWorkItem).toBe(false);
+  // The report is rewritten on every pass and must not lose the commit.
+  expect(await reportedCommits()).toMatchObject({
+    "thread-T1": { verified: true, reason: "verified" },
+  });
+
+  await serveThreads({ T1: ["Handle null.", "Undefined too, please."] });
+  const commented = await runWorker({ adapter: "claude" });
+  expect(commented.fixRuns).toEqual(["thread-T1", "thread-T1"]);
+});
+
+test("a failed fix is not repeated, and is still reported as failed", async () => {
+  await writeStub("claude", [...commitFix, "exit 1"]);
+  const first = await runWorker({ adapter: "claude" });
+  expect(first.collected?.disposition).toBe("fix_failures");
+  const second = await runWorker({ adapter: "claude" });
+  expect(second.fixRuns).toEqual(["thread-T1"]);
+  expect(second.collected?.disposition).toBe("fix_failures");
+  expect(await reportedCommits()).toMatchObject({
+    "thread-T1": { verified: false, reason: "failed" },
+  });
+});
+
+test("threads past max_turns get their turn on the next pass", async () => {
+  await serveThreads({ T1: ["Handle null."], T2: ["Rename this."] });
+  await runWorker({ adapter: "claude", maxTurns: 1 });
+  await runWorker({ adapter: "claude", maxTurns: 1 });
+  const third = await runWorker({ adapter: "claude", maxTurns: 1 });
+  expect(third.fixRuns).toEqual(["thread-T1", "thread-T2"]);
 });

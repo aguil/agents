@@ -174,7 +174,10 @@ export async function runPrFeedbackWorker(input: {
   const disposition = resolvePrFeedbackDisposition({
     triageItemCount,
     feedbackItemCount: document.items.length,
-    fixFailed: fixStats.failed,
+    // Not `fixStats.failed`, which leaves out threads skipped this time.
+    fixFailed: Object.values(fixStats.itemCommits).filter(
+      (result) => !result.verified,
+    ).length,
     publishSkipReason: submitResult.decision.skipReason,
   });
   const triagePath =
