@@ -1,10 +1,13 @@
 # ADR 0030: `agents triage` keeps findings the reviewer could not substantiate
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Status history:**
 
 - 2026-12-28 — Proposed.
+- 2026-12-28 — Accepted: by the operator, in #328. Decision only; the
+  implementation follows against #297. From here this ADR is immutable except
+  for these status fields.
 
 **Context:** `agents triage` turns a code review's `result.json` into a queue,
 the list of things a person or an agent must clear before the change is ready.
