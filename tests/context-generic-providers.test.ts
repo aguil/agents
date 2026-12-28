@@ -235,6 +235,40 @@ test("ShellCommandProvider terminates a producer after reaching the stdout cap",
   });
 });
 
+// Stopping the command signals only the shell. Here a background child outlives
+// it and keeps both pipes open, so waiting for them to close takes 5 seconds.
+for (const { limit, options, content } of [
+  {
+    limit: "stdout cap",
+    options: { maxBytes: 1024 },
+    content: "[truncated at 1024 bytes]",
+  },
+  {
+    limit: "timeout",
+    options: { timeoutMs: 300 },
+    content: "Command failed",
+  },
+]) {
+  test(`ShellCommandProvider does not wait for a surviving child after the ${limit}`, async () => {
+    await withWorkspace(async (workspacePath) => {
+      const provider = new ShellCommandProvider({
+        id: "surviving-child",
+        cmd: [
+          "sh",
+          "-c",
+          "sleep 5 & head -c 2000 /dev/zero | tr '\\0' x; wait",
+        ],
+        ...options,
+      });
+      const startedAt = performance.now();
+      const artifacts = await provider.collect(makeRequest(workspacePath));
+
+      expect(performance.now() - startedAt).toBeLessThan(2000);
+      expect(artifacts[0].content).toContain(content);
+    });
+  });
+}
+
 test("ShellCommandProvider records an uncapped nonzero exit as a failure", async () => {
   await withWorkspace(async (workspacePath) => {
     const provider = new ShellCommandProvider({
