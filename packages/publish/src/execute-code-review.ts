@@ -18,7 +18,7 @@ export interface ExecuteCodeReviewPublishInput {
   readonly result: CodeReviewPublishInput["result"];
   readonly resultPath: string;
   readonly workspacePath: string;
-  readonly triageItemCount: number;
+  readonly triageItemCount: CodeReviewPublishInput["triageItemCount"];
   readonly prNumber: number;
   readonly repository: string;
   readonly reviewedHeadSha?: string;
