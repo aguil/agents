@@ -54,7 +54,11 @@ export async function runHookGateCli(argv: readonly string[]): Promise<number> {
     const exitCode = await proc.exited;
     const signal = proc.signalCode;
     if (signal !== null && signal !== undefined) {
-      const number = (await import("node:os")).constants.signals[signal];
+      // Bun reports a signal without a name (a real-time signal) as its number.
+      const number =
+        typeof signal === "number"
+          ? signal
+          : (await import("node:os")).constants.signals[signal];
       return 128 + (number ?? 0);
     }
     return exitCode;

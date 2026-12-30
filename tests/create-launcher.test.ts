@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { launcherScript } from "../scripts/create-launcher";
+import { launcherScript, MIN_BUN_VERSION } from "../scripts/create-launcher";
 
 test("launcherScript uses a Node shebang and resolves the bun dependency", () => {
   const script = launcherScript("index.js");
@@ -31,14 +31,16 @@ const canRunLauncher = nodeBin !== null && process.platform !== "win32";
 const bunPlaceholder =
   'echo "Error: Bun\'s postinstall script was not run." >&2\nexit 1\n';
 
-function fakeBun(label: string): string {
-  return `#!/bin/sh\necho "${label} $@"\n`;
+/** Answers a bare --version like Bun does; otherwise echoes its label and args. */
+function fakeBun(label: string, version = MIN_BUN_VERSION): string {
+  return `#!/bin/sh\nif [ "$1" = --version ]; then echo "${version}"; exit; fi\necho "${label} $@"\n`;
 }
 
 interface LauncherFixture {
   /** Contents and mode of node_modules/bun/bin/bun.exe; omit for no dependency. */
-  packageBun?: { contents: string; mode: number };
-  pathBun?: boolean;
+  packageBun?: { contents: string; mode: number; version?: string };
+  /** Versions of the buns on PATH, one directory each, in PATH order. */
+  pathBuns?: readonly string[];
 }
 
 async function runLauncher(fixture: LauncherFixture): Promise<{
@@ -61,7 +63,7 @@ async function runLauncher(fixture: LauncherFixture): Promise<{
     await mkdir(binDir, { recursive: true });
     await writeFile(
       join(root, "node_modules", "bun", "package.json"),
-      '{"name":"bun","version":"1.3.13"}\n',
+      `${JSON.stringify({ name: "bun", version: fixture.packageBun.version ?? MIN_BUN_VERSION })}\n`,
     );
     const exe = join(binDir, "bun.exe");
     await writeFile(exe, fixture.packageBun.contents);
@@ -71,17 +73,22 @@ async function runLauncher(fixture: LauncherFixture): Promise<{
   // A directory named "bun" earlier on PATH must not be picked.
   const dirDecoy = join(root, "decoy");
   await mkdir(join(dirDecoy, "bun"), { recursive: true });
-  const pathBin = join(root, "pathbin");
-  await mkdir(pathBin);
-  if (fixture.pathBun === true) {
-    await writeFile(join(pathBin, "bun"), fakeBun("path-bun"));
+  const pathDirs = [dirDecoy];
+  for (const [index, version] of (fixture.pathBuns ?? []).entries()) {
+    const pathBin = join(root, `pathbin-${index}`);
+    await mkdir(pathBin);
+    await writeFile(
+      join(pathBin, "bun"),
+      fakeBun(`path-bun-${version}`, version),
+    );
     await chmod(join(pathBin, "bun"), 0o755);
+    pathDirs.push(pathBin);
   }
 
   const proc = Bun.spawn(
     [nodeBin as string, join(root, "dist", "agents"), "--version"],
     {
-      env: { PATH: [dirDecoy, pathBin].join(delimiter) },
+      env: { PATH: pathDirs.join(delimiter) },
       stdout: "pipe",
       stderr: "pipe",
     },
@@ -99,7 +106,7 @@ describe.skipIf(!canRunLauncher)("launcher bun resolution", () => {
   test("skips a non-executable placeholder and uses bun on PATH", async () => {
     const result = await runLauncher({
       packageBun: { contents: bunPlaceholder, mode: 0o644 },
-      pathBun: true,
+      pathBuns: [MIN_BUN_VERSION],
     });
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("path-bun");
@@ -110,7 +117,7 @@ describe.skipIf(!canRunLauncher)("launcher bun resolution", () => {
   test("skips a placeholder that the installer marked executable", async () => {
     const result = await runLauncher({
       packageBun: { contents: bunPlaceholder, mode: 0o755 },
-      pathBun: true,
+      pathBuns: [MIN_BUN_VERSION],
     });
     expect(result.stdout).toContain("path-bun");
     expect(result.exitCode).toBe(0);
@@ -119,7 +126,7 @@ describe.skipIf(!canRunLauncher)("launcher bun resolution", () => {
   test("prefers a working bun dependency over PATH", async () => {
     const result = await runLauncher({
       packageBun: { contents: fakeBun("package-bun"), mode: 0o755 },
-      pathBun: true,
+      pathBuns: [MIN_BUN_VERSION],
     });
     expect(result.stdout).toContain("package-bun");
     expect(result.exitCode).toBe(0);
@@ -134,6 +141,42 @@ describe.skipIf(!canRunLauncher)("launcher bun resolution", () => {
     expect(result.stderr).toContain(
       `cd ${join(result.root, "node_modules", "bun")} && node install.js`,
     );
+  });
+
+  test("skips an outdated bun on PATH for a later supported one", async () => {
+    // 1.10.0 is newer than the minimum only when compared as numbers.
+    const result = await runLauncher({ pathBuns: ["1.4.3", "1.10.0"] });
+    expect(result.stdout).toContain("path-bun-1.10.0");
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("skips an outdated bun dependency", async () => {
+    const result = await runLauncher({
+      packageBun: {
+        contents: fakeBun("package-bun", "1.3.13"),
+        mode: 0o755,
+        version: "1.3.13",
+      },
+      pathBuns: [MIN_BUN_VERSION],
+    });
+    expect(result.stdout).toContain(`path-bun-${MIN_BUN_VERSION}`);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("names the outdated bun when no supported one exists", async () => {
+    const result = await runLauncher({ pathBuns: ["1.4.3"] });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(`requires Bun >= ${MIN_BUN_VERSION}`);
+    expect(result.stderr).toContain(
+      `${join(result.root, "pathbin-0", "bun")} (1.4.3)`,
+    );
+  });
+
+  test("skips a bun that does not report a version", async () => {
+    const result = await runLauncher({ pathBuns: [""] });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("(unknown version)");
   });
 
   test("reports a missing bun when nothing is installed", async () => {
@@ -163,8 +206,8 @@ test("npm publish manifest depends on bun so fresh installs get a runtime", asyn
     engines?: Record<string, string>;
     bin?: Record<string, string>;
   };
-  expect(manifest.dependencies?.bun).toBe("1.3.13");
-  expect(manifest.engines?.bun).toBe(">=1.3.13");
+  expect(manifest.dependencies?.bun).toBe("1.4.4");
+  expect(manifest.engines?.bun).toBe(`>=${MIN_BUN_VERSION}`);
   expect(manifest.engines?.node).toBe(">=20");
   expect(manifest.bin?.agents).toBe("./dist/agents");
 });

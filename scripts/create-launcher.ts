@@ -6,17 +6,25 @@ import { join } from "node:path";
 const distDir = "dist";
 
 /**
+ * Oldest Bun the launcher will run. Older versions decode brotli responses
+ * with a vulnerable decoder (CVE-2026-111497). Keep aligned with engines.bun
+ * in distribution/npm/cli-package.manifest.json.
+ */
+export const MIN_BUN_VERSION = "1.4.4";
+
+/**
  * Node shebang shim: npm/npx always have Node; Bun may only exist as this
  * package's dependency after `npm install`. Resolve that first, then
  * BUN_INSTALL / PATH, then re-exec the Bun-targeted bundle (import.meta.main).
- * A candidate only wins if it is an executable file and not the bun package's
- * pre-postinstall placeholder, so a broken dependency never shadows a real Bun.
+ * A candidate only wins if it is an executable file, is not the bun package's
+ * pre-postinstall placeholder, and is at least MIN_BUN_VERSION, so a broken or
+ * outdated Bun never shadows a good one.
  */
 export function launcherScript(bundleFile: string): string {
   return `${[
     "#!/usr/bin/env node",
     "",
-    'import { spawn } from "node:child_process";',
+    'import { spawn, spawnSync } from "node:child_process";',
     "import {",
     "  accessSync,",
     "  constants as FsConstants,",
@@ -37,6 +45,8 @@ export function launcherScript(bundleFile: string): string {
     'const bunPlaceholderMarker = "postinstall script was not run";',
     "const bunPlaceholderMaxBytes = 4096;",
     "let bunPlaceholderDir = null;",
+    `const minBunVersion = "${MIN_BUN_VERSION}";`,
+    "const outdatedBuns = [];",
     "",
     "function isBunPlaceholder(candidate, size) {",
     "  if (size > bunPlaceholderMaxBytes) {",
@@ -66,17 +76,58 @@ export function launcherScript(bundleFile: string): string {
     "  }",
     "}",
     "",
+    "function parseVersion(text) {",
+    "  const match = /^(\\d+)\\.(\\d+)\\.(\\d+)/.exec(text.trim());",
+    "  return match === null ? null : match.slice(1).map(Number);",
+    "}",
+    "",
+    "function isAtLeastMinBun(version) {",
+    "  const actual = parseVersion(version);",
+    "  if (actual === null) {",
+    "    return false;",
+    "  }",
+    "  const minimum = parseVersion(minBunVersion);",
+    "  for (let i = 0; i < minimum.length; i++) {",
+    "    if (actual[i] !== minimum[i]) {",
+    "      return actual[i] > minimum[i];",
+    "    }",
+    "  }",
+    "  return true;",
+    "}",
+    "",
+    "// The bun package's own version is already known; any other Bun is asked.",
+    "function hasSupportedVersion(candidate, knownVersion) {",
+    "  const version =",
+    "    knownVersion ??",
+    '    spawnSync(candidate, ["--version"], {',
+    '      encoding: "utf8",',
+    '      stdio: ["ignore", "pipe", "ignore"],',
+    "      timeout: 5000,",
+    "    }).stdout ??",
+    '    "";',
+    "  if (isAtLeastMinBun(version)) {",
+    "    return true;",
+    "  }",
+    '  outdatedBuns.push(candidate + " (" + (version.trim() || "unknown version") + ")");',
+    "  return false;",
+    "}",
+    "",
     "function resolveBunExecutable() {",
     "  const candidates = [];",
+    "  let packageVersion;",
+    "  let packageCandidates = 0;",
     "",
     "  try {",
     "    const require = createRequire(import.meta.url);",
-    '    const bunPkgDir = dirname(require.resolve("bun/package.json"));',
+    '    const bunPkgJson = require.resolve("bun/package.json");',
+    "    const bunPkgDir = dirname(bunPkgJson);",
+    '    packageVersion = JSON.parse(readFileSync(bunPkgJson, "utf8")).version;',
     "    // bin/bun.exe is the package's bin entry on macOS and Linux too.",
     '    candidates.push(join(bunPkgDir, "bin", "bun.exe"));',
     '    if (bunBinaryName !== "bun.exe") {',
     '      candidates.push(join(bunPkgDir, "bin", bunBinaryName));',
     "    }",
+    "    packageCandidates = candidates.length;",
     "  } catch {",
     "    // Dependency not installed (local dist/ without npm pack deps).",
     "  }",
@@ -94,8 +145,9 @@ export function launcherScript(bundleFile: string): string {
     "    candidates.push(join(dir, bunBinaryName));",
     "  }",
     "",
-    "  for (const candidate of candidates) {",
-    "    if (isUsableBun(candidate)) {",
+    "  for (const [index, candidate] of candidates.entries()) {",
+    "    const knownVersion = index < packageCandidates ? packageVersion : undefined;",
+    "    if (isUsableBun(candidate) && hasSupportedVersion(candidate, knownVersion)) {",
     "      return candidate;",
     "    }",
     "  }",
@@ -105,7 +157,12 @@ export function launcherScript(bundleFile: string): string {
     "const bunBin = resolveBunExecutable();",
     "if (bunBin === null) {",
     "  console.error(",
-    '    "@aguil/agents requires Bun >= 1.3.13 to run, but no bun executable was found.",',
+    '    "@aguil/agents requires Bun >= " +',
+    "      minBunVersion +",
+    '      " to run, but " +',
+    "      (outdatedBuns.length > 0",
+    '        ? "only an unsupported version was found: " + outdatedBuns.join(", ")',
+    '        : "no bun executable was found."),',
     "  );",
     "  if (bunPlaceholderDir !== null) {",
     "    console.error(",
