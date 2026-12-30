@@ -283,6 +283,16 @@ test("a handler's Claude Code exit-2 block passes through with its stderr", asyn
   });
 });
 
+test("a handler ended by a signal exits 128 plus its number, named or not", async () => {
+  const payload = JSON.stringify({ tool_name: "Bash", tool_input: {} });
+  // 35 is a Linux real-time signal, which Bun reports as a number.
+  const signals = process.platform === "linux" ? [15, 35] : [15];
+  for (const signal of signals) {
+    const result = await gate([...claudeShell, `kill -${signal} $$`], payload);
+    expect(result.exitCode).toBe(128 + signal);
+  }
+});
+
 test("a skipped call exits 0 with no output and runs nothing (ADR 0028 decision 4)", async () => {
   // A shell-only registration, no matcher: edits and reads are out of scope.
   for (const tool_name of ["Write", "Edit", "Read"]) {
