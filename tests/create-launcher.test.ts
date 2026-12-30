@@ -163,7 +163,7 @@ test("npm publish manifest depends on bun so fresh installs get a runtime", asyn
     engines?: Record<string, string>;
     bin?: Record<string, string>;
   };
-  expect(manifest.dependencies?.bun).toBe("1.3.13");
+  expect(manifest.dependencies?.bun).toBe("1.4.4");
   expect(manifest.engines?.bun).toBe(">=1.3.13");
   expect(manifest.engines?.node).toBe(">=20");
   expect(manifest.bin?.agents).toBe("./dist/agents");

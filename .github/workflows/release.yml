@@ -26,7 +26,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.4"
 
       # npm 11.5.1+ exchanges the GitHub Actions OIDC token for a short-lived publish grant.
       # Node 22.14+ required; see npm trusted publishing docs.
