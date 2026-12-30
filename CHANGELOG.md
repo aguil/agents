@@ -10,6 +10,18 @@ Entries from the next release onward are updated by
 [release-please](https://github.com/googleapis/release-please) when the release
 PR merges. See [docs/release-checklist.md](./docs/release-checklist.md).
 
+## [0.10.0](https://github.com/aguil/agents/compare/v0.9.5...v0.10.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** agents no longer runs on Bun older than 1.4.4. Installs that fall back to an older system Bun must upgrade it, or reinstall so the bundled Bun is present.
+
+### Fixed
+
+* **cli:** require Bun 1.4.4 and skip older versions in the launcher ([3ae9b42](https://github.com/aguil/agents/commit/3ae9b42999fa7af5c41c05f437c1219cdcfd1c84))
+* **hooks:** exit 128 plus the number for unnamed handler signals ([0aa3ada](https://github.com/aguil/agents/commit/0aa3ada3cee7a01ab81458b604467fcd0b9cde94))
+
 ## [0.9.5](https://github.com/aguil/agents/compare/v0.9.4...v0.9.5) (2026-12-28)
 
 
